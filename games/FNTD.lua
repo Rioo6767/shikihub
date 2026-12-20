@@ -1627,7 +1627,8 @@ end)
 
 
 local ShikiUI = ctx.UI
-local win, main, mini, statusLbl
+local win, main, mini, statusLbl, gui
+local parentIdx = 1
 
 local function parentGui(g)
  local p1 = function() return (gethui and gethui()) or nil end
@@ -1907,7 +1908,7 @@ local function buildUI(keepOpen)
  win:Select("Kontrol")
  uiRefreshList()
  uiRefresh()
- if keepOpen then win:Show() else win:Hide() end
+ if keepOpen == false then win:Hide() else win:Show() end
 end
 
 local getCash, getWave, cashInst, cashSrc
