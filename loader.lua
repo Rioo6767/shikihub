@@ -147,7 +147,7 @@ local function loadFromGitHub(path)
 end
 
 -- ============================================================
--- LOADING SCREEN
+-- LOADING SCREEN (Text only, no background)
 -- ============================================================
 local loadingGui = Instance.new("ScreenGui")
 loadingGui.Name = "ShikiHub_Loading"
@@ -176,129 +176,45 @@ local function new(cls, props, parent)
     return o
 end
 
--- Root (gradient background)
+-- Root (transparent, no background)
 local root = new("Frame", {
     Size = UDim2.fromScale(1, 1),
-    BackgroundColor3 = Color3.fromRGB(13, 13, 17),
     BackgroundTransparency = 1,
 }, loadingGui)
 
-new("UIGradient", {
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 16, 40)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(13, 13, 17)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 15, 34)),
-    }),
-    Rotation = 45,
-}, root)
-
--- Card container
-local card = new("Frame", {
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.fromScale(0.5, 0.54),
-    Size = UDim2.fromOffset(320, 140),
-    BackgroundColor3 = Color3.fromRGB(20, 21, 28),
-    BackgroundTransparency = 0.08,
-}, root)
-new("UICorner", { CornerRadius = UDim.new(0, 14) }, card)
-new("UIStroke", { 
-    Color = Color3.fromRGB(124, 92, 255), 
-    Transparency = 0.45, 
-    Thickness = 1 
-}, card)
-
--- Glow effect behind card
-local glow = new("ImageLabel", {
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.fromScale(0.5, 0.5),
-    Size = UDim2.fromOffset(400, 200),
-    BackgroundTransparency = 1,
-    Image = "rbxassetid://6014261993",
-    ImageColor3 = Color3.fromRGB(124, 92, 255),
-    ImageTransparency = 0.7,
-    ZIndex = -1,
-}, card)
-
--- Logo / Title
+-- Title text (center top)
 local title = new("TextLabel", {
-    Position = UDim2.fromOffset(0, 20),
-    Size = UDim2.new(1, 0, 0, 36),
+    AnchorPoint = Vector2.new(0.5, 0),
+    Position = UDim2.fromScale(0.5, 0.08),
+    Size = UDim2.fromOffset(300, 40),
     BackgroundTransparency = 1,
     Text = "ShikiHub",
     TextColor3 = Color3.fromRGB(240, 240, 245),
     FontFace = Font.fromEnum(Enum.Font.GothamBold),
-    TextSize = 28,
-}, card)
+    TextSize = 32,
+}, root)
 
--- Subtitle (status)
+-- Subtitle (status text)
 local subtitle = new("TextLabel", {
-    Position = UDim2.fromOffset(20, 56),
-    Size = UDim2.new(1, -40, 0, 20),
+    AnchorPoint = Vector2.new(0.5, 0),
+    Position = UDim2.fromScale(0.5, 0.16),
+    Size = UDim2.fromOffset(400, 24),
     BackgroundTransparency = 1,
     Text = "Initializing...",
-    TextColor3 = Color3.fromRGB(148, 148, 157),
+    TextColor3 = Color3.fromRGB(180, 180, 190),
     FontFace = Font.fromEnum(Enum.Font.Gotham),
-    TextSize = 12,
+    TextSize = 16,
     TextTruncate = Enum.TextTruncate.AtEnd,
-}, card)
+}, root)
 
--- Progress bar background
-local barBg = new("Frame", {
-    Position = UDim2.fromOffset(24, 96),
-    Size = UDim2.new(1, -48, 0, 6),
-    BackgroundColor3 = Color3.fromRGB(42, 42, 50),
-}, card)
-new("UICorner", { CornerRadius = UDim.new(1, 0) }, barBg)
-
--- Progress bar fill
-local bar = new("Frame", {
-    Size = UDim2.new(0, 0, 1, 0),
-    BackgroundColor3 = Color3.fromRGB(124, 92, 255),
-}, barBg)
-new("UICorner", { CornerRadius = UDim.new(1, 0) }, bar)
-new("UIGradient", {
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(124, 92, 255)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(199, 92, 255)),
-    }),
-}, bar)
-
--- Version text
-local version = new("TextLabel", {
-    Position = UDim2.fromOffset(0, 116),
-    Size = UDim2.new(1, 0, 0, 16),
-    BackgroundTransparency = 1,
-    Text = "v2.0 | Multi-Game",
-    TextColor3 = Color3.fromRGB(100, 100, 115),
-    FontFace = Font.fromEnum(Enum.Font.Gotham),
-    TextSize = 10,
-}, card)
-
--- Progress update function
-local function setProgress(p, text)
-    TweenService:Create(bar, TweenInfo.new(0.25, Enum.EasingStyle.Quint), {
-        Size = UDim2.new(math.clamp(p, 0, 1), 0, 1, 0),
-    }):Play()
+-- Status update function
+local function setStatus(text)
     if text then subtitle.Text = text end
 end
 
--- Animate in
-TweenService:Create(root, TweenInfo.new(0.35, Enum.EasingStyle.Quint), { 
-    BackgroundTransparency = 0 
-}):Play()
-TweenService:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { 
-    Position = UDim2.fromScale(0.5, 0.5) 
-}):Play()
-
 -- Close loading screen
 local function closeLoading()
-    TweenService:Create(root, TweenInfo.new(0.25), { 
-        BackgroundTransparency = 1 
-    }):Play()
-    TweenService:Create(card, TweenInfo.new(0.25), { 
-        Position = UDim2.fromScale(0.5, 0.54) 
-    }):Play()
-    task.wait(0.3)
+    task.wait(0.2)
     pcall(function() loadingGui:Destroy() end)
 end
 
@@ -314,27 +230,31 @@ local glob = { Alive = true, UI = nil, Game = nil }
 genv.__ShikiHubGlobal = glob
 
 task.spawn(function()
-    setProgress(0.1, "Mendeteksi game...")
+    setStatus("Mendeteksi game...")
     task.wait(0.2)
     
     -- Detect game
     local gameCfg = matchGame()
     if not gameCfg then
-        setProgress(0.25, "Game tidak didukung")
-        subtitle.Text = "Game: " .. tostring(game.Name)
-        task.wait(2)
+        local infoName = game.Name
+        pcall(function()
+            local info = MarketplaceService:GetProductInfo(game.PlaceId)
+            if info and info.Name then infoName = info.Name end
+        end)
+        setStatus(string.format("Game tidak didukung | GameId:%s PlaceId:%s (%s)", tostring(game.GameId), tostring(game.PlaceId), tostring(infoName)))
+        task.wait(3.5)
         closeLoading()
         glob.Alive = false
         return
     end
     
-    setProgress(0.25, "Memuat ShikiUI...")
+    setStatus("Memuat ShikiUI...")
     task.wait(0.1)
     
     -- Load ShikiUI library
     local uiFn, uiErr = loadFromGitHub("ShikiUI.lua")
     if not uiFn then
-        setProgress(0.35, tostring(uiErr))
+        setStatus(tostring(uiErr))
         task.wait(2)
         closeLoading()
         glob.Alive = false
@@ -343,20 +263,20 @@ task.spawn(function()
     
     local ShikiUI = uiFn()
     
-    setProgress(0.5, "Memuat " .. gameCfg.Name .. "...")
+    setStatus("Memuat " .. gameCfg.Name .. "...")
     task.wait(0.1)
     
     -- Load game module
     local modFn, modErr = loadFromGitHub(gameCfg.Module)
     if not modFn then
-        setProgress(0.6, tostring(modErr))
+        setStatus(tostring(modErr))
         task.wait(2)
         closeLoading()
         glob.Alive = false
         return
     end
     
-    setProgress(0.75, "Menginisialisasi...")
+    setStatus("Menginisialisasi...")
     task.wait(0.1)
     
     -- Initialize game module
@@ -368,7 +288,7 @@ task.spawn(function()
     })
     
     if not ok then
-        setProgress(0.85, "Error: " .. tostring(res))
+        setStatus("Error: " .. tostring(res))
         task.wait(2)
         closeLoading()
         glob.Alive = false
@@ -378,7 +298,7 @@ task.spawn(function()
     glob.UI = res
     glob.Game = gameCfg
     
-    setProgress(1, gameCfg.Name .. " siap!")
+    setStatus(gameCfg.Name .. " siap!")
     task.wait(0.3)
     closeLoading()
 end)
