@@ -81,7 +81,7 @@ local GAMES = {
         Short  = "NBTD2",
         Module = "games/NBTD2.lua",
         Folder = "ShikiHubMacros_NBTD2",
-        Ids    = { 107692872394679 },
+        Ids    = { 10787596341, 105214520989640 },
         Keys   = { "noob tower defense", "nbtd" },
     },
     FNTD = {
