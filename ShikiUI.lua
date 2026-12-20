@@ -178,12 +178,12 @@ local function addResizeHandles(frame, minW, minH)
             h.Position = UDim2.new(0, 0, 1, -12)
         end
         
-        -- Cursor
+        -- Cursor (string, not Enum)
         local cursors = {
-            n = Enum.Cursor.SizeNS, s = Enum.Cursor.SizeNS,
-            e = Enum.Cursor.SizeWE, w = Enum.Cursor.SizeWE,
-            ne = Enum.Cursor.SizeNESW, sw = Enum.Cursor.SizeNESW,
-            nw = Enum.Cursor.SizeNWSE, se = Enum.Cursor.SizeNWSE,
+            n = "ns-resize", s = "ns-resize",
+            e = "ew-resize", w = "ew-resize",
+            ne = "nesw-resize", sw = "nesw-resize",
+            nw = "nwse-resize", se = "nwse-resize",
         }
         h.CursorIcon = cursors[dir]
         
