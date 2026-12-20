@@ -2,10 +2,10 @@
     ShikiHub Multi-Game Loader (GitHub Version)
     
     Usage:
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/USERNAME/ShikiHub/main/loader.lua"))()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/Rioo6767/shikihub/main/loader.lua"))()
     
     Structure:
-        /ShikiHub/
+        /shikihub/
         ├── loader.lua
         ├── ShikiUI.lua
         └── games/
