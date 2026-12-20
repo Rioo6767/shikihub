@@ -132,16 +132,23 @@ local function httpGet(url)
     if success and type(result) == "string" and #result > 0 then
         return result
     end
+    print("[ShikiHub] HTTP gagal:", url, tostring(result))
     return nil
 end
 
 local function loadFromGitHub(path)
     local url = REPO_URL .. "/" .. path
     local src = httpGet(url)
-    if not src then return nil, "Gagal fetch: " .. url end
+    if not src then 
+        print("[ShikiHub] Gagal fetch:", url)
+        return nil, "Gagal fetch: " .. url 
+    end
     
     local fn, err = loadstring(src)
-    if not fn then return nil, "Syntax error: " .. tostring(err) end
+    if not fn then 
+        print("[ShikiHub] Syntax error di", path, ":", tostring(err))
+        return nil, "Syntax error: " .. tostring(err) 
+    end
     
     return fn
 end
@@ -280,6 +287,7 @@ task.spawn(function()
     task.wait(0.1)
     
     -- Initialize game module
+    print("[ShikiHub] Memanggil modul:", gameCfg.Module)
     local ok, res = pcall(modFn(), {
         Global     = glob,
         GameConfig = gameCfg,
@@ -288,6 +296,7 @@ task.spawn(function()
     })
     
     if not ok then
+        print("[ShikiHub] Error inisialisasi:", tostring(res))
         setStatus("Error: " .. tostring(res))
         task.wait(2)
         closeLoading()
