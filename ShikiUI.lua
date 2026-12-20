@@ -1,173 +1,261 @@
 --[[
-    ShikiUI v4.0 - Modern UI Library for ShikiHub
-    Inspired by WindUI, custom branding for ShikiHub
-    
-    Features:
-    - Modern glassmorphism design
-    - Sidebar tab navigation with icons
-    - Smooth animations (tween)
-    - Mobile-friendly
-    - Search functionality
-    - OpenButton (floating toggle with logo)
+    ShikiUI v3.1 - Modern UI Library for ShikiHub
+    Redesigned: left tab rail, rounded corners, smooth drag, resizable window
     
     API:
-        local UI = ShikiUI.new({
-            Title = "ShikiHub",
-            Subtitle = "Game Name",
-            Folder = "ShikiHub",
-            Logo = "rbxassetid://..." or nil,
-            Size = UDim2.fromOffset(580, 420),
-        })
-        
-        UI:Tab({ Title = "Main", Icon = "home", IconColor = Color3... })
-        UI:Section({ Title = "Section Name" })
-        UI:Toggle({ Title = "Auto Play", Default = false, Callback = function(v) end })
-        UI:Button({ Title = "Execute", Color = Color3..., Callback = function() end })
-        UI:Input({ Title = "Value", Default = "", Placeholder = "...", Callback = function(v) end })
-        UI:Dropdown({ Title = "Select", Options = {"A","B"}, Default = "A", Callback = function(v) end })
-        UI:Info({ Title = "Status", Value = "Lobby" })
-        UI:Log({ Height = 150 })
-        
-        UI:Notify({ Title = "Hello", Content = "Test", Duration = 5 })
-        UI:Toggle() -- show/hide
-        UI:Destroy()
+        local Win = ShikiUI.new({ Gui, Title, Subtitle, Logo, OnClose })
+        local Tab = Win:AddTab(name, order, iconEmoji)
+        Tab:AddSection(title)
+        Tab:AddToggle({ Name, Description, Default, Callback })
+        Tab:AddInput({ Name, Numeric, Min, Max, Integer, Default, Callback })
+        Tab:AddDropdown({ Name, Options, Default, Format, Callback })
+        Tab:AddButton({ Text, Style, Callback })
+        Tab:AddButtons({ {Text, Style, Callback}, ... })
+        Tab:AddInfo({ Name, Value })
+        Tab:AddLog({ Height, Max })
+        Tab:AddParagraph({ Title, Content })
+        Win:Select(name)
+        Win:Toggle()
+        Win:Show()
+        Win:Hide()
+        Win:Notify({ Title, Content, Duration })
+        Win:Destroy()
 ]]
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-local CoreGui = game:GetService("CoreGui")
 
-local ShikiUI = {}
-ShikiUI.__index = ShikiUI
-ShikiUI.Version = "4.0.0"
+local Lib = {}
+Lib.__index = Lib
+local TabClass = {}
+TabClass.__index = TabClass
 
 -- ============================================================
 -- THEME
 -- ============================================================
-ShikiUI.Theme = {
-    Background = Color3.fromRGB(15, 15, 18),
-    BackgroundTransparency = 0.05,
-    
-    Sidebar = Color3.fromRGB(20, 20, 24),
-    SidebarTransparency = 0.02,
-    
-    Card = Color3.fromRGB(25, 25, 30),
-    CardTransparency = 0.08,
-    
-    Element = Color3.fromRGB(35, 35, 42),
-    ElementHover = Color3.fromRGB(45, 45, 52),
-    
-    Border = Color3.fromRGB(55, 55, 65),
-    BorderTransparency = 0.5,
-    
-    Text = Color3.fromRGB(240, 240, 245),
-    TextTransparency = 0,
-    
-    Subtext = Color3.fromRGB(160, 160, 170),
-    SubtextTransparency = 0.1,
-    
-    Accent = Color3.fromRGB(139, 92, 246), -- Violet
-    AccentHover = Color3.fromRGB(167, 139, 250),
-    AccentText = Color3.fromRGB(255, 255, 255),
-    
-    Success = Color3.fromRGB(34, 197, 94),
-    Warning = Color3.fromRGB(234, 179, 8),
-    Danger = Color3.fromRGB(239, 68, 68),
-    
-    ToggleOn = Color3.fromRGB(139, 92, 246),
-    ToggleOff = Color3.fromRGB(55, 55, 65),
+Lib.Theme = {
+    Window     = Color3.fromRGB(13, 13, 15),
+    Panel      = Color3.fromRGB(20, 20, 23),
+    Card       = Color3.fromRGB(28, 28, 33),
+    Card2      = Color3.fromRGB(34, 34, 40),
+    Field      = Color3.fromRGB(23, 23, 27),
+    Line       = Color3.fromRGB(42, 42, 49),
+    Text       = Color3.fromRGB(236, 236, 241),
+    Sub        = Color3.fromRGB(139, 139, 153),
+    Accent     = Color3.fromRGB(124, 108, 255),
+    Danger     = Color3.fromRGB(255, 92, 92),
+    Success    = Color3.fromRGB(61, 220, 132),
 }
 
-ShikiUI.Animations = {
-    Fast = TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Medium = TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Slow = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-}
+Lib.Fast = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+Lib.Slow = TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 -- ============================================================
 -- UTILITIES
 -- ============================================================
-local function tween(object, props, info)
-    pcall(function()
-        TweenService:Create(object, info or ShikiUI.Animations.Fast, props):Play()
+local function tw(o, props, info)
+    pcall(function() TweenService:Create(o, info or Lib.Fast, props):Play() end)
+end
+
+local function new(class, props, parent)
+    props = props or {}
+    local o = Instance.new(class)
+    for k, v in pairs(props) do o[k] = v end
+    if o:IsA("GuiObject") then o.BorderSizePixel = 0 end
+    if o:IsA("GuiButton") then o.AutoButtonColor = false end
+    if props.FontFace == nil and Lib.Font and Lib.Font.M and (o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")) then
+        pcall(function() o.FontFace = Lib.Font.M end)
+    end
+    if parent then o.Parent = parent end
+    return o
+end
+
+local function corner(o, r)
+    return new("UICorner", { CornerRadius = UDim.new(0, r or 8) }, o)
+end
+
+local function stroke(o, color, thick, trans)
+    return new("UIStroke", { Color = color or Lib.Theme.Line, Thickness = thick or 1, Transparency = trans or 0.5 }, o)
+end
+
+-- Initialize fonts
+pcall(function()
+    Lib.Font = {
+        R = Font.fromEnum(Enum.Font.Gotham),
+        M = Font.fromEnum(Enum.Font.GothamMedium),
+        B = Font.fromEnum(Enum.Font.GothamBold),
+    }
+end)
+
+-- ============================================================
+-- SMOOTH DRAG HELPER
+-- ============================================================
+local function smoothDrag(frame, handle)
+    local cx, cy = 0, 0
+    local tx, ty = nil, nil
+    local raf = nil
+    
+    local function tick()
+        if tx and ty then
+            cx = cx + (tx - cx) * 0.25
+            cy = cy + (ty - cy) * 0.25
+            frame.Position = UDim2.fromOffset(cx, cy)
+            if math.abs(tx - cx) > 0.5 or math.abs(ty - cy) > 0.5 then
+                raf = task.defer(tick)
+            else
+                raf = nil
+            end
+        end
+    end
+    
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            local mp = frame.Position
+            cx, cy = mp.X.Offset, mp.Y.Offset
+            tx, ty = cx, cy
+            local dragStart = input.Position
+            
+            local moveConn = UserInputService.InputChanged:Connect(function(i)
+                if i.UserInputType == Enum.UserInputType.MouseMovement then
+                    local dx = i.Position.X - dragStart.X
+                    local dy = i.Position.Y - dragStart.Y
+                    tx = cx + dx
+                    ty = cy + dy
+                    if not raf then raf = task.defer(tick) end
+                end
+            end)
+            
+            local upConn
+            upConn = UserInputService.InputEnded:Connect(function(i)
+                if i.UserInputType == Enum.UserInputType.MouseButton1 then
+                    tx, ty = nil, nil
+                    moveConn:Disconnect()
+                    upConn:Disconnect()
+                end
+            end)
+        end
     end)
 end
 
-local function create(class, props, parent)
-    props = props or {}
-    local instance = Instance.new(class)
-    for key, value in pairs(props) do
-        instance[key] = value
+-- ============================================================
+-- RESIZE HANDLES
+-- ============================================================
+local function addResizeHandles(frame, minW, minH)
+    minW = minW or 400
+    minH = minH or 320
+    
+    local edges = {"n", "s", "e", "w", "ne", "nw", "se", "sw"}
+    
+    for _, dir in ipairs(edges) do
+        local h = new("Frame", {
+            Size = UDim2.new(),
+            BackgroundTransparency = 1,
+        }, frame)
+        
+        -- Position and size
+        if dir == "n" then
+            h.Size = UDim2.new(1, -16, 0, 6)
+            h.Position = UDim2.new(0, 8, 0, 0)
+        elseif dir == "s" then
+            h.Size = UDim2.new(1, -16, 0, 6)
+            h.Position = UDim2.new(0, 8, 1, -6)
+        elseif dir == "e" then
+            h.Size = UDim2.new(0, 6, 1, -16)
+            h.Position = UDim2.new(1, -6, 0, 8)
+        elseif dir == "w" then
+            h.Size = UDim2.new(0, 6, 1, -16)
+            h.Position = UDim2.new(0, 0, 0, 8)
+        elseif dir == "ne" then
+            h.Size = UDim2.new(0, 12, 0, 12)
+            h.Position = UDim2.new(1, -12, 0, 0)
+        elseif dir == "nw" then
+            h.Size = UDim2.new(0, 12, 0, 12)
+            h.Position = UDim2.new(0, 0, 0, 0)
+        elseif dir == "se" then
+            h.Size = UDim2.new(0, 12, 0, 12)
+            h.Position = UDim2.new(1, -12, 1, -12)
+        elseif dir == "sw" then
+            h.Size = UDim2.new(0, 12, 0, 12)
+            h.Position = UDim2.new(0, 0, 1, -12)
+        end
+        
+        -- Cursor
+        local cursors = {
+            n = Enum.Cursor.SizeNS, s = Enum.Cursor.SizeNS,
+            e = Enum.Cursor.SizeWE, w = Enum.Cursor.SizeWE,
+            ne = Enum.Cursor.SizeNESW, sw = Enum.Cursor.SizeNESW,
+            nw = Enum.Cursor.SizeNWSE, se = Enum.Cursor.SizeNWSE,
+        }
+        h.CursorIcon = cursors[dir]
+        
+        -- Resize logic
+        h.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                local startSize = frame.Size
+                local startPos = frame.Position
+                local startInput = input.Position
+                
+                local moveConn = UserInputService.InputChanged:Connect(function(i)
+                    if i.UserInputType == Enum.UserInputType.MouseMovement then
+                        local dx = i.Position.X - startInput.X
+                        local dy = i.Position.Y - startInput.Y
+                        
+                        local newW = startSize.X.Offset
+                        local newH = startSize.Y.Offset
+                        local newX = startPos.X.Offset
+                        local newY = startPos.Y.Offset
+                        
+                        if dir:find("e") then
+                            newW = math.max(minW, startSize.X.Offset + dx)
+                        end
+                        if dir:find("w") then
+                            newW = math.max(minW, startSize.X.Offset - dx)
+                            newX = startPos.X.Offset + startSize.X.Offset - newW
+                        end
+                        if dir:find("s") then
+                            newH = math.max(minH, startSize.Y.Offset + dy)
+                        end
+                        if dir:find("n") then
+                            newH = math.max(minH, startSize.Y.Offset - dy)
+                            newY = startPos.Y.Offset + startSize.Y.Offset - newH
+                        end
+                        
+                        frame.Size = UDim2.fromOffset(newW, newH)
+                        frame.Position = UDim2.fromOffset(newX, newY)
+                    end
+                end)
+                
+                local upConn
+                upConn = UserInputService.InputEnded:Connect(function(i)
+                    if i.UserInputType == Enum.UserInputType.MouseButton1 then
+                        moveConn:Disconnect()
+                        upConn:Disconnect()
+                    end
+                end)
+            end
+        end)
     end
-    if instance:IsA("GuiObject") then
-        instance.BorderSizePixel = 0
-    end
-    if instance:IsA("TextButton") then
-        instance.AutoButtonColor = false
-    end
-    if props.FontFace == nil and (instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox")) then
-        pcall(function() instance.FontFace = Font.fromEnum(Enum.Font.GothamMedium) end)
-    end
-    if parent then
-        instance.Parent = parent
-    end
-    return instance
-end
-
-local function round(instance, radius)
-    return create("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, instance)
-end
-
-local function stroke(instance, color, thickness, transparency)
-    return create("UIStroke", { 
-        Color = color or ShikiUI.Theme.Border, 
-        Thickness = thickness or 1,
-        Transparency = transparency or ShikiUI.Theme.BorderTransparency
-    }, instance)
-end
-
-local function padding(instance, left, top, right, bottom)
-    return create("UIPadding", {
-        PaddingLeft = UDim.new(0, left or 8),
-        PaddingTop = UDim.new(0, top or 8),
-        PaddingRight = UDim.new(0, right or left or 8),
-        PaddingBottom = UDim.new(0, bottom or top or 8),
-    }, instance)
 end
 
 -- ============================================================
 -- CONSTRUCTOR
 -- ============================================================
-function ShikiUI.new(options)
-    options = options or {}
+function Lib.new(opts)
+    opts = opts or {}
     
-    local self = setmetatable({}, ShikiUI)
-    
-    self.Title = options.Title or "ShikiHub"
-    self.Subtitle = options.Subtitle or ""
-    self.Folder = options.Folder or "ShikiHub"
-    self.Logo = options.Logo
-    self.Size = options.Size or UDim2.fromOffset(580, 420)
-    
+    local self = setmetatable({}, Lib)
     self.Tabs = {}
-    self.CurrentTab = nil
+    self.Selected = nil
     self.Visible = true
     
-    self:_createGui()
-    
-    return self
-end
-
-function ShikiUI:_createGui()
     -- ScreenGui
-    self.Gui = create("ScreenGui", {
-        Name = "ShikiHub_UI",
+    local gui = opts.Gui or new("ScreenGui", {
+        Name = "ShikiHub",
         ResetOnSpawn = false,
         DisplayOrder = 999,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
     })
     
-    -- Parent to CoreGui or gethui
+    -- Parent gui
     local function parentTo(g)
         local done = false
         if gethui then
@@ -175,793 +263,759 @@ function ShikiUI:_createGui()
             if ok and h then g.Parent = h done = true end
         end
         if not done then
-            pcall(function() g.Parent = CoreGui end)
+            pcall(function() g.Parent = game:GetService("CoreGui") end)
+        end
+        if not g.Parent then
+            pcall(function() g.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui") end)
         end
     end
-    parentTo(self.Gui)
+    parentTo(gui)
     
-    -- Main Container (Window)
-    self.Window = create("Frame", {
+    self.Gui = gui
+    
+    -- Main Window
+    local win = new("Frame", {
         Name = "Window",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = self.Size,
-        BackgroundColor3 = ShikiUI.Theme.Background,
-        BackgroundTransparency = ShikiUI.Theme.BackgroundTransparency,
-        ClipsDescendants = true,
-    }, self.Gui)
-    round(self.Window, 12)
-    stroke(self.Window, ShikiUI.Theme.Border, 1, 0.6)
+        Size = UDim2.fromOffset(620, 460),
+        BackgroundColor3 = Lib.Theme.Window,
+    }, gui)
+    corner(win, 16)
+    stroke(win, Lib.Theme.Line, 1, 0.5)
     
-    -- Drop shadow
-    local shadow = create("ImageLabel", {
-        Name = "Shadow",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(self.Size.X.Offset + 40, self.Size.Y.Offset + 40),
-        BackgroundTransparency = 1,
-        Image = "rbxassetid://6014261993",
-        ImageColor3 = Color3.fromRGB(0, 0, 0),
-        ImageTransparency = 0.5,
-        ZIndex = -1,
-    }, self.Window)
+    self.Window = win
     
-    -- Topbar
-    self.Topbar = create("Frame", {
-        Name = "Topbar",
-        Size = UDim2.new(1, 0, 0, 44),
-        BackgroundColor3 = ShikiUI.Theme.Sidebar,
-        BackgroundTransparency = ShikiUI.Theme.SidebarTransparency,
-    }, self.Window)
+    -- Header
+    local header = new("Frame", {
+        Name = "Header",
+        Size = UDim2.new(1, 0, 0, 52),
+        BackgroundColor3 = Lib.Theme.Panel,
+    }, win)
+    corner(header, 16)
+    
+    -- Logo in header (rounded square)
+    if opts.Logo then
+        local logoImg = new("ImageLabel", {
+            Size = UDim2.fromOffset(30, 30),
+            Position = UDim2.fromOffset(14, 11),
+            BackgroundTransparency = 1,
+            Image = opts.Logo,
+        }, header)
+        corner(logoImg, 8)
+    else
+        local logoText = new("TextLabel", {
+            Size = UDim2.fromOffset(30, 30),
+            Position = UDim2.fromOffset(14, 11),
+            BackgroundColor3 = Lib.Theme.Accent,
+            Text = "S",
+            TextColor3 = Color3.new(1,1,1),
+            FontFace = Lib.Font and Lib.Font.B or Enum.Font.GothamBold,
+            TextSize = 16,
+        }, header)
+        corner(logoText, 8)
+    end
     
     -- Title
-    local title = create("TextLabel", {
-        Name = "Title",
-        Position = UDim2.fromOffset(16, 0),
-        Size = UDim2.new(0, 200, 1, 0),
+    local title = new("TextLabel", {
+        Position = UDim2.fromOffset(52, 6),
+        Size = UDim2.new(0, 200, 0, 20),
         BackgroundTransparency = 1,
-        Text = self.Title,
-        TextColor3 = ShikiUI.Theme.Text,
-        TextSize = 16,
-        FontFace = Font.fromEnum(Enum.Font.GothamBold),
+        Text = opts.Title or "ShikiHub",
+        TextColor3 = Lib.Theme.Text,
+        FontFace = Lib.Font and Lib.Font.B or Enum.Font.GothamBold,
+        TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left,
-    }, self.Topbar)
+    }, header)
     
-    -- Subtitle (game name)
-    self.SubtitleLabel = create("TextLabel", {
-        Name = "Subtitle",
-        Position = UDim2.fromOffset(16, 22),
-        Size = UDim2.new(0, 200, 0, 18),
+    -- Subtitle
+    self.Subtitle = new("TextLabel", {
+        Position = UDim2.fromOffset(52, 26),
+        Size = UDim2.new(0, 200, 0, 16),
         BackgroundTransparency = 1,
-        Text = self.Subtitle,
-        TextColor3 = ShikiUI.Theme.Subtext,
-        TextSize = 11,
-        FontFace = Font.fromEnum(Enum.Font.Gotham),
+        Text = opts.Subtitle or "",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 10.5,
         TextXAlignment = Enum.TextXAlignment.Left,
-    }, self.Topbar)
-    
-    -- Topbar buttons (close, minimize)
-    local btnSize = 14
-    local btnY = 22
+    }, header)
     
     -- Close button
-    local closeBtn = create("TextButton", {
-        Name = "Close",
-        Position = UDim2.new(1, -16 - btnSize, 0, btnY - btnSize/2),
-        Size = UDim2.fromOffset(btnSize, btnSize),
-        BackgroundTransparency = 1,
+    local closeBtn = new("TextButton", {
+        Position = UDim2.new(1, -44, 0, 11),
+        Size = UDim2.fromOffset(30, 30),
+        BackgroundColor3 = Lib.Theme.Card,
         Text = "",
-    }, self.Topbar)
+    }, header)
+    corner(closeBtn, 15)
+    stroke(closeBtn, Lib.Theme.Line, 1, 0.5)
     
-    local closeIcon = create("ImageLabel", {
+    local closeIcon = new("TextLabel", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        Image = "rbxassetid://3926305904", -- close X
-        ImageRectOffset = Vector2.new(284, 4),
-        ImageRectSize = Vector2.new(24, 24),
-        ImageColor3 = ShikiUI.Theme.Danger,
+        Text = "✕",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+        TextSize = 12,
     }, closeBtn)
     
+    closeBtn.MouseEnter:Connect(function()
+        tw(closeBtn, {BackgroundColor3 = Lib.Theme.Danger})
+        tw(closeIcon, {TextColor3 = Color3.new(1,1,1)})
+    end)
+    closeBtn.MouseLeave:Connect(function()
+        tw(closeBtn, {BackgroundColor3 = Lib.Theme.Card})
+        tw(closeIcon, {TextColor3 = Lib.Theme.Sub})
+    end)
     closeBtn.MouseButton1Click:Connect(function()
-        self:Destroy()
+        if opts.OnClose then opts.OnClose() else self:Destroy() end
     end)
     
     -- Minimize button
-    local minBtn = create("TextButton", {
-        Name = "Minimize",
-        Position = UDim2.new(1, -16 - btnSize - 20, 0, btnY - btnSize/2),
-        Size = UDim2.fromOffset(btnSize, btnSize),
-        BackgroundTransparency = 1,
+    local minBtn = new("TextButton", {
+        Position = UDim2.new(1, -80, 0, 11),
+        Size = UDim2.fromOffset(30, 30),
+        BackgroundColor3 = Lib.Theme.Card,
         Text = "",
-    }, self.Topbar)
+    }, header)
+    corner(minBtn, 15)
+    stroke(minBtn, Lib.Theme.Line, 1, 0.5)
     
-    local minIcon = create("ImageLabel", {
+    local minIcon = new("TextLabel", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        Image = "rbxassetid://3926305904", -- minimize line
-        ImageRectOffset = Vector2.new(316, 184),
-        ImageRectSize = Vector2.new(24, 24),
-        ImageColor3 = ShikiUI.Theme.Subtext,
+        Text = "—",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+        TextSize = 14,
     }, minBtn)
     
+    minBtn.MouseEnter:Connect(function()
+        tw(minBtn, {BackgroundColor3 = Lib.Theme.Card2})
+        tw(minIcon, {TextColor3 = Lib.Theme.Text})
+    end)
+    minBtn.MouseLeave:Connect(function()
+        tw(minBtn, {BackgroundColor3 = Lib.Theme.Card})
+        tw(minIcon, {TextColor3 = Lib.Theme.Sub})
+    end)
     minBtn.MouseButton1Click:Connect(function()
         self:Toggle()
     end)
     
-    -- Make window draggable
-    local dragging, dragStart, startPos = false, nil, nil
-    self.Topbar.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = true
-            dragStart = input.Position
-            startPos = self.Window.Position
-        end
-    end)
+    -- Body (holds rail + content)
+    local body = new("Frame", {
+        Position = UDim2.fromOffset(0, 52),
+        Size = UDim2.new(1, 0, 1, -52),
+        BackgroundTransparency = 1,
+    }, win)
     
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-            local delta = input.Position - dragStart
-            self.Window.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y
-            )
-        end
-    end)
+    -- Tab Rail (left side)
+    local rail = new("Frame", {
+        Name = "Rail",
+        Size = UDim2.fromOffset(170, 1),
+        BackgroundColor3 = Lib.Theme.Panel,
+    }, body)
+    corner(rail, 0)
     
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = false
-        end
-    end)
-    
-    -- Sidebar (tabs)
-    self.Sidebar = create("Frame", {
-        Name = "Sidebar",
-        Position = UDim2.fromOffset(0, 44),
-        Size = UDim2.new(0, 140, 1, -44),
-        BackgroundColor3 = ShikiUI.Theme.Sidebar,
-        BackgroundTransparency = ShikiUI.Theme.SidebarTransparency,
-    }, self.Window)
-    
-    self.SidebarLayout = create("UIListLayout", {
+    self.Rail = rail
+    self.RailLayout = new("UIListLayout", {
         SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, 2),
-    }, self.Sidebar)
-    padding(self.Sidebar, 8, 8, 8, 8)
+        Padding = UDim.new(0, 3),
+    }, rail)
     
-    -- Content area
-    self.Content = create("Frame", {
+    new("UIPadding", {
+        PaddingTop = UDim.new(0, 10),
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 8),
+    }, rail)
+    
+    -- Content Container
+    self.Content = new("Frame", {
         Name = "Content",
-        Position = UDim2.fromOffset(140, 44),
-        Size = UDim2.new(1, -140, 1, -44),
+        Position = UDim2.fromOffset(170, 0),
+        Size = UDim2.new(1, -170, 1, 0),
         BackgroundTransparency = 1,
-        ClipsDescendants = true,
-    }, self.Window)
+    }, body)
     
-    self.ContentLayout = create("UIListLayout", {
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, 8),
-    }, self.Content)
-    padding(self.Content, 12, 12, 12, 12)
-    
-    -- Tab frames container
-    self.TabFrames = create("Frame", {
-        Name = "TabFrames",
-        Size = UDim2.fromScale(1, 1),
+    -- Version label at bottom of rail
+    local verLbl = new("TextLabel", {
+        Size = UDim2.new(1, -16, 0, 20),
+        Position = UDim2.new(0, 8, 1, -28),
         BackgroundTransparency = 1,
-    }, self.Content)
+        Text = "ShikiHub v3.1",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 9.5,
+        TextTransparency = 0.3,
+    }, rail)
     
-    -- OpenButton (floating toggle with logo)
-    self.OpenButton = create("TextButton", {
-        Name = "OpenButton",
+    -- Smooth drag on header
+    smoothDrag(win, header)
+    
+    -- Resize handles
+    addResizeHandles(win, 400, 320)
+    
+    -- Mini Button (appears when minimized)
+    local mini = new("TextButton", {
+        Name = "Mini",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.9),
-        Size = UDim2.fromOffset(52, 52),
-        BackgroundColor3 = ShikiUI.Theme.Accent,
-        BackgroundTransparency = 0,
-        Text = "",
+        Size = UDim2.fromOffset(58, 58),
+        BackgroundColor3 = Lib.Theme.Card,
         Visible = false,
-    }, self.Gui)
-    round(self.OpenButton, 26)
+        Text = "",
+    }, gui)
+    corner(mini, 19)
+    stroke(mini, Lib.Theme.Line, 1, 0.4)
     
-    -- Logo or text on OpenButton
-    if self.Logo then
-        self.OpenButtonLogo = create("ImageLabel", {
-            Size = UDim2.fromOffset(32, 32),
-            Position = UDim2.fromScale(0.5, 0.5),
-            AnchorPoint = Vector2.new(0.5, 0.5),
+    -- Logo on mini button (rounded square)
+    if opts.Logo then
+        local miniLogo = new("ImageLabel", {
+            Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
-            Image = self.Logo,
-        }, self.OpenButton)
+            Image = opts.Logo,
+        }, mini)
+        corner(miniLogo, 19)
     else
-        self.OpenButtonText = create("TextLabel", {
+        local miniText = new("TextLabel", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
             Text = "S",
-            TextColor3 = ShikiUI.Theme.AccentText,
+            TextColor3 = Lib.Theme.Text,
+            FontFace = Lib.Font and Lib.Font.B or Enum.Font.GothamBold,
             TextSize = 24,
-            FontFace = Font.fromEnum(Enum.Font.GothamBold),
-        }, self.OpenButton)
+        }, mini)
+        corner(miniText, 19)
     end
     
-    self.OpenButton.MouseButton1Click:Connect(function()
+    mini.MouseButton1Click:Connect(function()
         self:Toggle()
     end)
     
-    -- Make OpenButton draggable
-    local obDragging, obDragStart, obStartPos = false, nil, nil
-    self.OpenButton.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            obDragging = true
-            obDragStart = input.Position
-            obStartPos = self.OpenButton.Position
-        end
-    end)
+    -- Smooth drag on mini
+    smoothDrag(mini, mini)
     
-    UserInputService.InputChanged:Connect(function(input)
-        if obDragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-            local delta = input.Position - obDragStart
-            self.OpenButton.Position = UDim2.new(
-                math.clamp(obStartPos.X.Scale + delta.X / self.Gui.AbsoluteSize.X, 0.1, 0.9),
-                0,
-                math.clamp(obStartPos.Y.Scale + delta.Y / self.Gui.AbsoluteSize.Y, 0.1, 0.9),
-                0
-            )
-        end
-    end)
+    self.Mini = mini
+    self.Logo = opts.Logo
     
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            obDragging = false
-        end
-    end)
+    return self
 end
 
 -- ============================================================
 -- TAB SYSTEM
 -- ============================================================
-function ShikiUI:Tab(options)
-    options = options or {}
-    
-    local tab = {
-        Title = options.Title or "Tab",
-        Icon = options.Icon,
-        IconColor = options.IconColor or ShikiUI.Theme.Subtext,
-        Border = options.Border or false,
-    }
-    
-    -- Tab button in sidebar
-    local tabBtn = create("TextButton", {
-        Name = tab.Title,
-        Size = UDim2.new(1, 0, 0, 32),
-        BackgroundTransparency = 1,
-        Text = "",
-        LayoutOrder = #self.Tabs + 1,
-    }, self.Sidebar)
-    round(tabBtn, 6)
-    
-    -- Icon
-    local iconLabel
-    if tab.Icon then
-        iconLabel = create("ImageLabel", {
-            Position = UDim2.fromOffset(8, 0),
-            Size = UDim2.fromOffset(18, 18),
-            AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.fromOffset(10, 0.5),
-            BackgroundTransparency = 1,
-            Image = tab.Icon,
-            ImageColor3 = tab.IconColor,
-        }, tabBtn)
+function Lib:AddTab(name, order, icon)
+    -- Support both: AddTab(name, order, icon) and AddTab(name, {Icon=..., Order=...})
+    if type(order) == "table" then
+        local t = order
+        order = t.Order or 1
+        icon = t.Icon
     end
     
-    -- Title text
-    local titleLbl = create("TextLabel", {
-        Position = UDim2.fromOffset(tab.Icon and 32 or 10, 0),
-        Size = UDim2.new(1, -(tab.Icon and 40 or 16), 1, 0),
-        BackgroundTransparency = 1,
-        Text = tab.Title,
-        TextColor3 = ShikiUI.Theme.Subtext,
-        TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.GothamMedium),
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, tabBtn)
+    local tab = {
+        Name = name,
+        Order = order or 1,
+        Icon = icon,
+    }
     
-    -- Tab content frame
-    local tabFrame = create("ScrollingFrame", {
-        Name = tab.Title,
+    -- Tab button in rail
+    local btn = new("TextButton", {
+        Name = name,
+        Size = UDim2.new(1, 0, 0, 36),
+        BackgroundTransparency = 1,
+        Text = "",
+        LayoutOrder = order or 1,
+    }, self.Rail)
+    corner(btn, 12)
+    
+    -- Icon circle
+    local iconBg = new("Frame", {
+        Size = UDim2.fromOffset(28, 28),
+        Position = UDim2.fromOffset(0, 4),
+        BackgroundColor3 = Lib.Theme.Field,
+    }, btn)
+    corner(iconBg, 14)
+    stroke(iconBg, Lib.Theme.Line, 1, 0.5)
+    
+    local iconLbl = new("TextLabel", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        ScrollBarThickness = 4,
-        ScrollBarImageColor3 = ShikiUI.Theme.Accent,
+        Text = icon or "◈",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+        TextSize = 12,
+    }, iconBg)
+    
+    -- Tab name
+    local textLbl = new("TextLabel", {
+        Position = UDim2.fromOffset(36, 0),
+        Size = UDim2.new(1, -40, 1, 0),
+        BackgroundTransparency = 1,
+        Text = name,
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+        TextSize = 12.5,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, btn)
+    
+    tab.Button = btn
+    tab.IconBg = iconBg
+    tab.TextLabel = textLbl
+    
+    -- Content frame
+    tab.Frame = new("ScrollingFrame", {
+        Name = name,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        ScrollBarThickness = 5,
+        ScrollBarImageColor3 = Lib.Theme.Line,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         Visible = false,
-    }, self.TabFrames)
+    }, self.Content)
     
-    local tabLayout = create("UIListLayout", {
+    tab.Layout = new("UIListLayout", {
         SortOrder = Enum.SortOrder.LayoutOrder,
         Padding = UDim.new(0, 8),
-    }, tabFrame)
-    padding(tabFrame, 0, 0, 4, 0)
+    }, tab.Frame)
     
-    tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        tabFrame.CanvasSize = UDim2.new(0, 0, 0, tabLayout.AbsoluteContentSize.Y + 16)
+    new("UIPadding", {
+        PaddingLeft = UDim.new(0, 14),
+        PaddingTop = UDim.new(0, 14),
+        PaddingRight = UDim.new(0, 14),
+    }, tab.Frame)
+    
+    tab.Layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        tab.Frame.CanvasSize = UDim2.new(0, 0, 0, tab.Layout.AbsoluteContentSize.Y + 28)
     end)
     
-    -- Selection logic
-    tab.Button = tabBtn
-    tab.Frame = tabFrame
-    tab.IconLabel = iconLabel
-    tab.TitleLabel = titleLbl
+    -- Hover effect
+    btn.MouseEnter:Connect(function()
+        if self.Selected ~= tab then
+            tw(btn, {BackgroundTransparency = 0.92, BackgroundColor3 = Lib.Theme.Card})
+            tw(textLbl, {TextColor3 = Lib.Theme.Text})
+        end
+    end)
+    btn.MouseLeave:Connect(function()
+        if self.Selected ~= tab then
+            tw(btn, {BackgroundTransparency = 1})
+            tw(textLbl, {TextColor3 = Lib.Theme.Sub})
+        end
+    end)
     
-    tabBtn.MouseButton1Click:Connect(function()
-        self:SelectTab(tab.Title)
+    -- Click handler
+    btn.MouseButton1Click:Connect(function()
+        self:Select(name)
     end)
     
     table.insert(self.Tabs, tab)
     
-    -- Auto-select first tab
     if #self.Tabs == 1 then
-        self:SelectTab(tab.Title)
+        self:Select(name)
     end
     
-    -- Return section methods bound to this tab
-    local sectionMethods = {}
-    
-    function sectionMethods:Section(opts)
-        opts = opts or {}
-        return self:_createSection(tab, opts)
-    end
-    
-    function sectionMethods:Toggle(opts)
-        opts = opts or {}
-        return self:_createToggle(tab, opts)
-    end
-    
-    function sectionMethods:Button(opts)
-        opts = opts or {}
-        return self:_createButton(tab, opts)
-    end
-    
-    function sectionMethods:Input(opts)
-        opts = opts or {}
-        return self:_createInput(tab, opts)
-    end
-    
-    function sectionMethods:Dropdown(opts)
-        opts = opts or {}
-        return self:_createDropdown(tab, opts)
-    end
-    
-    function sectionMethods:Info(opts)
-        opts = opts or {}
-        return self:_createInfo(tab, opts)
-    end
-    
-    function sectionMethods:Log(opts)
-        opts = opts or {}
-        return self:_createLog(tab, opts)
-    end
-    
-    function sectionMethods:Space(cols)
-        cols = cols or 1
-        for i = 1, cols do
-            create("Frame", {
-                Size = UDim2.new(1, 0, 0, 8),
-                BackgroundTransparency = 1,
-            }, tabFrame)
-        end
-    end
-    
-    setmetatable(sectionMethods, { __index = self })
-    return sectionMethods
+    return setmetatable(tab, TabClass)
 end
 
-function ShikiUI:SelectTab(title)
+function Lib:Select(name)
     for _, tab in ipairs(self.Tabs) do
-        if tab.Title == title then
-            -- Show this tab
+        if tab.Name == name then
             tab.Frame.Visible = true
-            
-            -- Highlight button
-            tab.Button.BackgroundColor3 = ShikiUI.Theme.Element
-            tab.Button.BackgroundTransparency = 0.8
-            tab.TitleLabel.TextColor3 = ShikiUI.Theme.Text
-            if tab.IconLabel then
-                tab.IconLabel.ImageColor3 = ShikiUI.Theme.Accent
-            end
-            
-            self.CurrentTab = tab
+            tw(tab.Button, {BackgroundTransparency = 0.85, BackgroundColor3 = Lib.Theme.Card})
+            tw(tab.IconBg, {BackgroundColor3 = Lib.Theme.Accent})
+            tw(tab.IconBg, {BackgroundColor3 = Lib.Theme.Accent})
+            tab.TextLabel.TextColor3 = Lib.Theme.Text
+            tab.IconBg.UIStroke.Transparency = 1
+            tab.IconBg.BoxShadow = true
+            self.Selected = tab
         else
-            -- Hide other tabs
             tab.Frame.Visible = false
-            
-            -- Reset button
-            tab.Button.BackgroundTransparency = 1
-            tab.TitleLabel.TextColor3 = ShikiUI.Theme.Subtext
-            if tab.IconLabel then
-                tab.IconLabel.ImageColor3 = tab.IconColor
-            end
+            tw(tab.Button, {BackgroundTransparency = 1})
+            tw(tab.IconBg, {BackgroundColor3 = Lib.Theme.Field})
+            tab.TextLabel.TextColor3 = Lib.Theme.Sub
+            tab.IconBg.UIStroke.Transparency = 0.5
         end
     end
 end
 
 -- ============================================================
--- ELEMENTS
+-- TAB ELEMENTS
 -- ============================================================
-function ShikiUI:_createSection(tab, options)
-    local section = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 32),
+function TabClass:AddSection(title)
+    local lbl = new("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 28),
         BackgroundTransparency = 1,
-    }, tab.Frame)
-    
-    local title = create("TextLabel", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        Text = options.Title or "Section",
-        TextColor3 = ShikiUI.Theme.Text,
-        TextSize = 15,
-        FontFace = Font.fromEnum(Enum.Font.GothamSemibold),
+        Text = title,
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.B or Enum.Font.GothamBold,
+        TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
-    }, section)
-    
-    return section
+        TextTransparency = 0.2,
+    }, self.Frame)
+    return lbl
 end
 
-function ShikiUI:_createToggle(tab, options)
-    local toggle = {
-        Value = options.Default or false,
-        Callback = options.Callback or function() end,
-    }
+function TabClass:AddToggle(opts)
+    opts = opts or {}
+    local toggle = { Value = opts.Default or false, Callback = opts.Callback }
     
-    local container = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 36),
-        BackgroundTransparency = 1,
-    }, tab.Frame)
-    
-    local btn = create("TextButton", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundColor3 = ShikiUI.Theme.Element,
-        BackgroundTransparency = 0.3,
+    local container = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 46),
+        BackgroundColor3 = Lib.Theme.Card,
+        BackgroundTransparency = 0.6,
         Text = "",
-    }, container)
-    round(btn, 6)
+    }, self.Frame)
+    corner(container, 14)
+    stroke(container, Lib.Theme.Line, 1, 0.5)
     
-    local title = create("TextLabel", {
-        Position = UDim2.fromOffset(12, 0),
+    local title = new("TextLabel", {
+        Position = UDim2.fromOffset(14, 0),
         Size = UDim2.new(1, -60, 1, 0),
         BackgroundTransparency = 1,
-        Text = options.Title or "Toggle",
-        TextColor3 = ShikiUI.Theme.Text,
+        Text = opts.Name or "Toggle",
+        TextColor3 = Lib.Theme.Text,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
         TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.GothamMedium),
         TextXAlignment = Enum.TextXAlignment.Left,
-    }, btn)
+    }, container)
     
-    -- Toggle switch
-    local switchBg = create("Frame", {
-        Position = UDim2.new(1, -12 - 36, 0.5, 0),
-        AnchorPoint = Vector2.new(0, 0.5),
-        Size = UDim2.fromOffset(36, 18),
-        BackgroundColor3 = ShikiUI.Theme.ToggleOff,
-    }, btn)
-    round(switchBg, 9)
+    -- Switch (pill)
+    local switchBg = new("Frame", {
+        Position = UDim2.new(1, -14, 0.5, 0),
+        AnchorPoint = Vector2.new(1, 0.5),
+        Size = UDim2.fromOffset(42, 23),
+        BackgroundColor3 = Lib.Theme.Sub,
+    }, container)
+    corner(switchBg, 12)
     
-    local switchDot = create("Frame", {
-        Position = UDim2.fromOffset(2, 2),
-        Size = UDim2.fromOffset(14, 14),
-        BackgroundColor3 = ShikiUI.Theme.Text,
+    local switchDot = new("Frame", {
+        Position = UDim2.fromOffset(3, 3),
+        Size = UDim2.fromOffset(17, 17),
+        BackgroundColor3 = Color3.new(1,1,1),
     }, switchBg)
-    round(switchDot, 7)
+    corner(switchDot, 9)
     
-    local function updateVisual()
+    local function update()
         if toggle.Value then
-            tween(switchBg, { BackgroundColor3 = ShikiUI.Theme.ToggleOn }, ShikiUI.Animations.Fast)
-            tween(switchDot, { Position = UDim2.fromOffset(20, 2) }, ShikiUI.Animations.Fast)
+            tw(switchBg, {BackgroundColor3 = Lib.Theme.Accent})
+            tw(switchDot, {Position = UDim2.fromOffset(22, 3)})
         else
-            tween(switchBg, { BackgroundColor3 = ShikiUI.Theme.ToggleOff }, ShikiUI.Animations.Fast)
-            tween(switchDot, { Position = UDim2.fromOffset(2, 2) }, ShikiUI.Animations.Fast)
+            tw(switchBg, {BackgroundColor3 = Lib.Theme.Sub})
+            tw(switchDot, {Position = UDim2.fromOffset(3, 3)})
         end
     end
     
-    function toggle:Set(value, silent)
-        toggle.Value = value
-        updateVisual()
-        if not silent and toggle.Callback then
-            toggle.Callback(value)
-        end
+    function toggle.Set(v, silent)
+        toggle.Value = v
+        update()
+        if not silent and toggle.Callback then toggle.Callback(v) end
     end
     
-    function toggle:Get()
+    function toggle.Get()
         return toggle.Value
     end
     
-    btn.MouseButton1Click:Connect(function()
+    container.MouseButton1Click:Connect(function()
         toggle:Set(not toggle.Value)
     end)
     
-    btn.MouseEnter:Connect(function()
-        tween(btn, { BackgroundTransparency = 0.15 }, ShikiUI.Animations.Fast)
-    end)
+    container.MouseEnter:Connect(function() tw(container, {BackgroundTransparency = 0.3}) end)
+    container.MouseLeave:Connect(function() tw(container, {BackgroundTransparency = 0.6}) end)
     
-    btn.MouseLeave:Connect(function()
-        tween(btn, { BackgroundTransparency = 0.3 }, ShikiUI.Animations.Fast)
-    end)
-    
-    updateVisual()
-    
+    update()
     return toggle
 end
 
-function ShikiUI:_createButton(tab, options)
-    local btn = create("TextButton", {
-        Size = UDim2.new(1, 0, 0, 36),
-        BackgroundColor3 = options.Color or ShikiUI.Theme.Accent,
-        BackgroundTransparency = 0,
-        Text = options.Title or "Button",
-        TextColor3 = ShikiUI.Theme.AccentText,
-        TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.GothamSemibold),
-    }, tab.Frame)
-    round(btn, 6)
+function TabClass:AddInput(opts)
+    opts = opts or {}
+    local input = { Value = opts.Default or "", Callback = opts.Callback }
     
-    btn.MouseButton1Click:Connect(function()
-        if options.Callback then
-            options.Callback()
-        end
-    end)
+    local container = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 58),
+        BackgroundColor3 = Lib.Theme.Card,
+    }, self.Frame)
+    corner(container, 14)
+    stroke(container, Lib.Theme.Line, 1, 0.5)
     
-    btn.MouseEnter:Connect(function()
-        tween(btn, { BackgroundColor3 = options.Color and Color3.fromRGB(
-            math.min(255, options.Color.R * 255 + 20),
-            math.min(255, options.Color.G * 255 + 20),
-            math.min(255, options.Color.B * 255 + 20)
-        ) or ShikiUI.Theme.AccentHover }, ShikiUI.Animations.Fast)
-    end)
-    
-    btn.MouseLeave:Connect(function()
-        tween(btn, { BackgroundColor3 = options.Color or ShikiUI.Theme.Accent }, ShikiUI.Animations.Fast)
-    end)
-    
-    return btn
-end
-
-function ShikiUI:_createInput(tab, options)
-    local input = {
-        Value = options.Default or "",
-        Callback = options.Callback or function() end,
-    }
-    
-    local container = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 52),
+    local title = new("TextLabel", {
+        Position = UDim2.fromOffset(14, 10),
+        Size = UDim2.new(1, -28, 0, 16),
         BackgroundTransparency = 1,
-    }, tab.Frame)
-    
-    local title = create("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 20),
-        BackgroundTransparency = 1,
-        Text = options.Title or "Input",
-        TextColor3 = ShikiUI.Theme.Text,
-        TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.GothamMedium),
+        Text = opts.Name or "Input",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+        TextSize = 11.5,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, container)
     
-    local box = create("TextBox", {
-        Position = UDim2.fromOffset(0, 22),
-        Size = UDim2.new(1, 0, 0, 28),
-        BackgroundColor3 = ShikiUI.Theme.Element,
-        BackgroundTransparency = 0.3,
-        Text = options.Default or "",
-        PlaceholderText = options.Placeholder or "",
-        PlaceholderColor3 = ShikiUI.Theme.Subtext,
-        TextColor3 = ShikiUI.Theme.Text,
-        TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.Gotham),
+    local box = new("TextBox", {
+        Position = UDim2.fromOffset(14, 28),
+        Size = UDim2.new(1, -28, 0, 22),
+        BackgroundColor3 = Lib.Theme.Field,
+        Text = tostring(opts.Default or ""),
+        PlaceholderText = opts.Placeholder or "",
+        PlaceholderColor3 = Lib.Theme.Sub,
+        TextColor3 = Lib.Theme.Text,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 12.5,
     }, container)
-    round(box, 6)
-    padding(box, 8, 0, 8, 0)
+    corner(box, 10)
     
-    box.FocusLost:Connect(function(enterPressed)
+    box.FocusLost:Connect(function()
         input.Value = box.Text
-        if input.Callback then
-            input.Callback(box.Text, enterPressed)
-        end
+        if input.Callback then input.Callback(box.Text) end
     end)
     
-    function input:Set(value, silent)
-        input.Value = value
-        box.Text = value
-        if not silent and input.Callback then
-            input.Callback(value)
-        end
+    function input.Set(v, silent)
+        input.Value = v
+        box.Text = tostring(v)
+        if not silent and input.Callback then input.Callback(v) end
     end
     
-    function input:Get()
+    function input.Get()
         return input.Value
     end
     
     return input
 end
 
-function ShikiUI:_createDropdown(tab, options)
-    local dropdown = {
-        Value = options.Default or (options.Options and options.Options[1]),
-        Options = options.Options or {},
-        Callback = options.Callback or function() end,
-        Open = false,
-    }
+function TabClass:AddDropdown(opts)
+    opts = opts or {}
+    local dd = { Value = opts.Default or (opts.Options and opts.Options[1]), Options = opts.Options or {}, Callback = opts.Callback }
     
-    local container = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 52),
-        BackgroundTransparency = 1,
-        ZIndex = 10,
-    }, tab.Frame)
+    local container = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 58),
+        BackgroundColor3 = Lib.Theme.Card,
+    }, self.Frame)
+    corner(container, 14)
+    stroke(container, Lib.Theme.Line, 1, 0.5)
     
-    local title = create("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 20),
+    local title = new("TextLabel", {
+        Position = UDim2.fromOffset(14, 10),
+        Size = UDim2.new(1, -28, 0, 16),
         BackgroundTransparency = 1,
-        Text = options.Title or "Dropdown",
-        TextColor3 = ShikiUI.Theme.Text,
-        TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.GothamMedium),
+        Text = opts.Name or "Dropdown",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+        TextSize = 11.5,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, container)
     
-    local btn = create("TextButton", {
-        Position = UDim2.fromOffset(0, 22),
-        Size = UDim2.new(1, 0, 0, 28),
-        BackgroundColor3 = ShikiUI.Theme.Element,
-        BackgroundTransparency = 0.3,
-        Text = tostring(dropdown.Value),
-        TextColor3 = ShikiUI.Theme.Text,
-        TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.Gotham),
+    local btn = new("TextButton", {
+        Position = UDim2.fromOffset(14, 28),
+        Size = UDim2.new(1, -28, 0, 22),
+        BackgroundColor3 = Lib.Theme.Field,
+        Text = tostring(dd.Value),
+        TextColor3 = Lib.Theme.Text,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 12.5,
     }, container)
-    round(btn, 6)
-    padding(btn, 8, 0, 24, 0)
+    corner(btn, 10)
     
-    local arrow = create("ImageLabel", {
-        Position = UDim2.new(1, -20, 0.5, 0),
-        AnchorPoint = Vector2.new(0, 0.5),
-        Size = UDim2.fromOffset(12, 12),
+    local arrow = new("TextLabel", {
+        Position = UDim2.new(1, -20, 0, 0),
+        Size = UDim2.fromOffset(10, 22),
         BackgroundTransparency = 1,
-        Image = "rbxassetid://3926305904",
-        ImageRectOffset = Vector2.new(316, 284),
-        ImageRectSize = Vector2.new(24, 24),
-        ImageColor3 = ShikiUI.Theme.Subtext,
+        Text = "▼",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 9,
     }, btn)
     
-    local listFrame = create("Frame", {
-        Position = UDim2.fromOffset(0, 54),
+    -- Dropdown popup
+    local popup = new("Frame", {
+        Position = UDim2.fromOffset(0, 26),
         Size = UDim2.new(1, 0, 0, 0),
-        BackgroundColor3 = ShikiUI.Theme.Card,
+        BackgroundColor3 = Lib.Theme.Card2,
         Visible = false,
-        ZIndex = 20,
-    }, container)
-    round(listFrame, 6)
-    stroke(listFrame)
+        ZIndex = 100,
+    }, btn)
+    corner(popup, 12)
+    stroke(popup, Lib.Theme.Line, 1, 0.5)
     
-    local listLayout = create("UIListLayout", {
+    local popupLayout = new("UIListLayout", {
         SortOrder = Enum.SortOrder.LayoutOrder,
-    }, listFrame)
-    padding(listFrame, 4, 4, 4, 4)
+    }, popup)
     
-    listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        listFrame.Size = UDim2.new(1, 0, 0, listLayout.AbsoluteContentSize.Y + 8)
-    end)
-    
-    local function refreshList()
-        for _, child in ipairs(listFrame:GetChildren()) do
-            if child:IsA("TextButton") then
-                child:Destroy()
-            end
+    local function buildOptions()
+        for _, child in ipairs(popup:GetChildren()) do
+            if child:IsA("TextButton") then child:Destroy() end
         end
         
-        for i, opt in ipairs(dropdown.Options) do
-            local optBtn = create("TextButton", {
-                Size = UDim2.new(1, 0, 0, 26),
+        for _, opt in ipairs(dd.Options) do
+            local optBtn = new("TextButton", {
+                Size = UDim2.new(1, 0, 0, 28),
                 BackgroundTransparency = 1,
                 Text = tostring(opt),
-                TextColor3 = dropdown.Value == opt and ShikiUI.Theme.Accent or ShikiUI.Theme.Text,
-                TextSize = 13,
-                FontFace = Font.fromEnum(Enum.Font.Gotham),
-                LayoutOrder = i,
-            }, listFrame)
-            round(optBtn, 4)
-            
-            optBtn.MouseButton1Click:Connect(function()
-                dropdown.Value = opt
-                btn.Text = tostring(opt)
-                dropdown:Set(opt)
-                dropdown.Open = false
-                listFrame.Visible = false
-            end)
+                TextColor3 = opt == dd.Value and Lib.Theme.Accent or Lib.Theme.Sub,
+                FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+                TextSize = 12,
+                ZIndex = 101,
+            }, popup)
             
             optBtn.MouseEnter:Connect(function()
-                tween(optBtn, { BackgroundTransparency = 0.8 }, ShikiUI.Animations.Fast)
+                tw(optBtn, {BackgroundColor3 = Lib.Theme.Card})
+                tw(optBtn, {TextColor3 = Lib.Theme.Text})
+            end)
+            optBtn.MouseLeave:Connect(function()
+                tw(optBtn, {BackgroundTransparency = 1})
+                tw(optBtn, {TextColor3 = opt == dd.Value and Lib.Theme.Accent or Lib.Theme.Sub})
             end)
             
-            optBtn.MouseLeave:Connect(function()
-                tween(optBtn, { BackgroundTransparency = 1 }, ShikiUI.Animations.Fast)
+            optBtn.MouseButton1Click:Connect(function()
+                dd:Set(opt)
+                popup.Visible = false
+                popup.Size = UDim2.new(1, 0, 0, 0)
             end)
         end
+        
+        popup.Size = UDim2.new(1, 0, 0, #dd.Options * 28)
     end
+    
+    buildOptions()
     
     btn.MouseButton1Click:Connect(function()
-        dropdown.Open = not dropdown.Open
-        listFrame.Visible = dropdown.Open
-        if dropdown.Open then
-            refreshList()
-        end
+        popup.Visible = not popup.Visible
     end)
     
-    function dropdown:Set(value, silent)
-        dropdown.Value = value
-        btn.Text = tostring(value)
-        if not silent and dropdown.Callback then
-            dropdown.Callback(value)
-        end
+    function dd.Set(v, silent)
+        dd.Value = v
+        btn.Text = opts.Format and opts.Format(v) or tostring(v)
+        buildOptions()
+        if not silent and dd.Callback then dd.Callback(v) end
     end
     
-    function dropdown:Get()
-        return dropdown.Value
+    function dd.Get()
+        return dd.Value
     end
     
-    refreshList()
-    
-    return dropdown
+    return dd
 end
 
-function ShikiUI:_createInfo(tab, options)
-    local container = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 28),
-        BackgroundTransparency = 1,
-    }, tab.Frame)
+function TabClass:AddButton(opts)
+    opts = opts or {}
     
-    local title = create("TextLabel", {
-        Position = UDim2.fromOffset(0, 0),
+    local bgColor = Lib.Theme.Accent
+    local textColor = Color3.new(1,1,1)
+    
+    if opts.Style == "danger" then
+        bgColor = Lib.Theme.Danger
+    elseif opts.Style == "success" then
+        bgColor = Lib.Theme.Success
+    end
+    
+    local btn = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 36),
+        BackgroundColor3 = bgColor,
+        Text = opts.Text or "Button",
+        TextColor3 = textColor,
+        FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+        TextSize = 12.5,
+    }, self.Frame)
+    corner(btn, 12)
+    
+    btn.MouseButton1Click:Connect(function()
+        if opts.Callback then opts.Callback() end
+    end)
+    
+    return btn
+end
+
+function TabClass:AddButtons(btns)
+    local container = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 36),
+        BackgroundTransparency = 1,
+    }, self.Frame)
+    
+    local layout = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 8),
+    }, container)
+    
+    local buttons = {}
+    
+    for i, opts in ipairs(btns or {}) do
+        local bgColor = Lib.Theme.Accent
+        local textColor = Color3.new(1,1,1)
+        
+        if opts.Style == "danger" then
+            bgColor = Lib.Theme.Danger
+        elseif opts.Style == "success" then
+            bgColor = Lib.Theme.Success
+        end
+        
+        local btn = new("TextButton", {
+            Size = UDim2.new(1/#btns, -8*(#btns-1), 1, 0),
+            BackgroundColor3 = bgColor,
+            Text = opts.Text or "Button",
+            TextColor3 = textColor,
+            FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+            TextSize = 12.5,
+            LayoutOrder = i,
+        }, container)
+        corner(btn, 12)
+        
+        if opts.Callback then
+            btn.MouseButton1Click:Connect(opts.Callback)
+        end
+        
+        table.insert(buttons, btn)
+    end
+    
+    return buttons
+end
+
+function TabClass:AddInfo(opts)
+    opts = opts or {}
+    
+    local container = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 46),
+        BackgroundColor3 = Lib.Theme.Card,
+        BackgroundTransparency = 0.6,
+    }, self.Frame)
+    corner(container, 14)
+    stroke(container, Lib.Theme.Line, 1, 0.5)
+    
+    local title = new("TextLabel", {
+        Position = UDim2.fromOffset(14, 0),
         Size = UDim2.new(0.5, 0, 1, 0),
         BackgroundTransparency = 1,
-        Text = options.Title or "Info",
-        TextColor3 = ShikiUI.Theme.Subtext,
-        TextSize = 13,
-        FontFace = Font.fromEnum(Enum.Font.Gotham),
+        Text = opts.Name or "Info",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, container)
     
-    local valueFunc = options.Value
-    local valueText
-    if type(valueFunc) == "function" then
-        valueText = create("TextLabel", {
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
+    local valueLbl
+    if type(opts.Value) == "function" then
+        valueLbl = new("TextLabel", {
+            Position = UDim2.new(1, -14, 0, 0),
+            Size = UDim2.new(0.5, 0, 1, 0),
             BackgroundTransparency = 1,
-            Text = tostring(valueFunc()),
-            TextColor3 = ShikiUI.Theme.Text,
-            TextSize = 13,
-            FontFace = Font.fromEnum(Enum.Font.GothamSemibold),
+            Text = tostring(opts.Value()),
+            TextColor3 = Lib.Theme.Text,
+            FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+            TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Right,
         }, container)
         
-        -- Update periodically
         task.spawn(function()
             while container and container.Parent do
                 task.wait(0.5)
-                local ok, val = pcall(valueFunc)
-                if ok then
-                    valueText.Text = tostring(val)
-                end
+                local ok, v = pcall(opts.Value)
+                if ok then valueLbl.Text = tostring(v) end
             end
         end)
     else
-        valueText = create("TextLabel", {
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
+        valueLbl = new("TextLabel", {
+            Position = UDim2.new(1, -14, 0, 0),
+            Size = UDim2.new(0.5, 0, 1, 0),
             BackgroundTransparency = 1,
-            Text = tostring(options.Value or "-"),
-            TextColor3 = ShikiUI.Theme.Text,
-            TextSize = 13,
-            FontFace = Font.fromEnum(Enum.Font.GothamSemibold),
+            Text = tostring(opts.Value or "-"),
+            TextColor3 = Lib.Theme.Text,
+            FontFace = Lib.Font and Lib.Font.M or Enum.Font.GothamMedium,
+            TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Right,
         }, container)
     end
@@ -969,67 +1023,63 @@ function ShikiUI:_createInfo(tab, options)
     return container
 end
 
-function ShikiUI:_createLog(tab, options)
-    local log = {
-        Lines = {},
-        Max = options.Max or 100,
-    }
+function TabClass:AddLog(opts)
+    opts = opts or {}
+    local log = { Lines = {}, Max = opts.Max or 100 }
     
-    local container = create("Frame", {
-        Size = UDim2.new(1, 0, 0, options.Height or 150),
-        BackgroundColor3 = ShikiUI.Theme.Element,
-        BackgroundTransparency = 0.3,
-    }, tab.Frame)
-    round(container, 6)
+    local container = new("Frame", {
+        Size = UDim2.new(1, 0, 0, opts.Height or 120),
+        BackgroundColor3 = Lib.Theme.Field,
+    }, self.Frame)
+    corner(container, 14)
+    stroke(container, Lib.Theme.Line, 1, 0.5)
     
-    local scroll = create("ScrollingFrame", {
+    local scroll = new("ScrollingFrame", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         ScrollBarThickness = 4,
-        ScrollBarImageColor3 = ShikiUI.Theme.Accent,
+        ScrollBarImageColor3 = Lib.Theme.Line,
         CanvasSize = UDim2.new(0, 0, 0, 0),
     }, container)
-    padding(scroll, 8, 8, 8, 8)
     
-    local layout = create("UIListLayout", {
+    local layout = new("UIListLayout", {
         SortOrder = Enum.SortOrder.LayoutOrder,
         Padding = UDim.new(0, 2),
+    }, scroll)
+    
+    new("UIPadding", {
+        PaddingLeft = UDim.new(0, 10),
+        PaddingTop = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 6),
     }, scroll)
     
     layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
         scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 16)
     end)
     
-    function log:Add(text, color)
-        color = color or ShikiUI.Theme.Text
-        
-        local line = create("TextLabel", {
+    function log.Add(text, color)
+        color = color or Lib.Theme.Text
+        local lbl = new("TextLabel", {
             Size = UDim2.new(1, 0, 0, 18),
             BackgroundTransparency = 1,
             Text = text,
             TextColor3 = color,
-            TextSize = 12,
-            FontFace = Font.fromEnum(Enum.Font.Gotham),
+            FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+            TextSize = 11,
             TextXAlignment = Enum.TextXAlignment.Left,
-            TextWrapped = true,
         }, scroll)
         
-        table.insert(log.Lines, { Text = text, Color = color, Label = line })
+        table.insert(log.Lines, { Text = text, Color = color, Label = lbl })
         
-        -- Remove old lines
         while #log.Lines > log.Max do
             local old = table.remove(log.Lines, 1)
-            if old.Label then
-                old.Label:Destroy()
-            end
+            if old.Label then old.Label:Destroy() end
         end
     end
     
-    function log:Clear()
+    function log.Clear()
         for _, line in ipairs(log.Lines) do
-            if line.Label then
-                line.Label:Destroy()
-            end
+            if line.Label then line.Label:Destroy() end
         end
         log.Lines = {}
     end
@@ -1037,97 +1087,118 @@ function ShikiUI:_createLog(tab, options)
     return log
 end
 
--- ============================================================
--- NOTIFICATION
--- ============================================================
-function ShikiUI:Notify(options)
-    options = options or {}
+function TabClass:AddParagraph(opts)
+    opts = opts or {}
     
-    local notify = create("Frame", {
-        Position = UDim2.new(1, -20, 1, -20),
-        AnchorPoint = Vector2.new(1, 1),
-        Size = UDim2.fromOffset(280, 70),
-        BackgroundColor3 = ShikiUI.Theme.Card,
-        BackgroundTransparency = 0.1,
-        Parent = self.Gui,
-    })
-    round(notify, 8)
-    stroke(notify)
-    
-    local title = create("TextLabel", {
-        Position = UDim2.fromOffset(12, 10),
-        Size = UDim2.new(1, -24, 0, 20),
+    local container = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 0),
         BackgroundTransparency = 1,
-        Text = options.Title or "Notification",
-        TextColor3 = ShikiUI.Theme.Text,
-        TextSize = 14,
-        FontFace = Font.fromEnum(Enum.Font.GothamSemibold),
+        AutomaticSize = Enum.AutomaticSize.Y,
+    }, self.Frame)
+    
+    local title = new("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 20),
+        BackgroundTransparency = 1,
+        Text = opts.Title or "",
+        TextColor3 = Lib.Theme.Text,
+        FontFace = Lib.Font and Lib.Font.B or Enum.Font.GothamBold,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, container)
+    
+    local content = new("TextLabel", {
+        Position = UDim2.fromOffset(0, 20),
+        Size = UDim2.new(1, 0, 0, 0),
+        BackgroundTransparency = 1,
+        Text = opts.Content or "",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextWrapped = true,
+        AutomaticSize = Enum.AutomaticSize.Y,
+    }, container)
+    
+    return container
+end
+
+-- ============================================================
+-- WINDOW METHODS
+-- ============================================================
+function Lib:Toggle()
+    self.Visible = not self.Visible
+    if self.Visible then
+        self.Window.Visible = true
+        self.Mini.Visible = false
+    else
+        self.Window.Visible = false
+        self.Mini.Visible = true
+    end
+end
+
+function Lib:Show()
+    if not self.Visible then self:Toggle() end
+end
+
+function Lib:Hide()
+    if self.Visible then self:Toggle() end
+end
+
+function Lib:Notify(opts)
+    opts = opts or {}
+    
+    local notify = new("Frame", {
+        Position = UDim2.new(1, 20, 1, -20),
+        AnchorPoint = Vector2.new(1, 1),
+        Size = UDim2.fromOffset(270, 0),
+        BackgroundColor3 = Lib.Theme.Card,
+        AutomaticSize = Enum.AutomaticSize.Y,
+    }, self.Gui)
+    corner(notify, 14)
+    stroke(notify, Lib.Theme.Line, 1, 0.5)
+    
+    new("UIPadding", {
+        PaddingTop = UDim.new(0, 12),
+        PaddingBottom = UDim.new(0, 12),
+        PaddingLeft = UDim.new(0, 14),
+        PaddingRight = UDim.new(0, 14),
+    }, notify)
+    
+    local title = new("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 18),
+        BackgroundTransparency = 1,
+        Text = opts.Title or "Notification",
+        TextColor3 = Lib.Theme.Text,
+        FontFace = Lib.Font and Lib.Font.B or Enum.Font.GothamBold,
+        TextSize = 12.5,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, notify)
     
-    local content = create("TextLabel", {
-        Position = UDim2.fromOffset(12, 32),
-        Size = UDim2.new(1, -24, 0, 30),
+    local content = new("TextLabel", {
+        Position = UDim2.fromOffset(0, 20),
+        Size = UDim2.new(1, 0, 0, 0),
         BackgroundTransparency = 1,
-        Text = options.Content or "",
-        TextColor3 = ShikiUI.Theme.Subtext,
-        TextSize = 12,
-        FontFace = Font.fromEnum(Enum.Font.Gotham),
+        Text = opts.Content or "",
+        TextColor3 = Lib.Theme.Sub,
+        FontFace = Lib.Font and Lib.Font.R or Enum.Font.Gotham,
+        TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextWrapped = true,
+        AutomaticSize = Enum.AutomaticSize.Y,
     }, notify)
     
     -- Animate in
-    notify.Position = UDim2.new(1, 20, 1, -20)
-    tween(notify, { Position = UDim2.new(1, -20, 1, -20) }, ShikiUI.Animations.Medium)
+    tw(notify, {Position = UDim2.new(1, -20, 1, -20)}, Lib.Slow)
     
-    -- Auto destroy
-    local duration = options.Duration or 5
-    task.delay(duration, function()
-        tween(notify, { Position = UDim2.new(1, 20, 1, -20), BackgroundTransparency = 1 }, ShikiUI.Animations.Medium)
+    task.delay(opts.Duration or 4, function()
+        tw(notify, {Position = UDim2.new(1, 20, 1, -20)}, Lib.Slow)
         task.wait(0.3)
         notify:Destroy()
     end)
 end
 
--- ============================================================
--- TOGGLE VISIBILITY
--- ============================================================
-function ShikiUI:Toggle()
-    self.Visible = not self.Visible
-    
-    if self.Visible then
-        self.Window.Visible = true
-        self.OpenButton.Visible = false
-        tween(self.Window, { BackgroundTransparency = ShikiUI.Theme.BackgroundTransparency }, ShikiUI.Animations.Medium)
-    else
-        tween(self.Window, { BackgroundTransparency = 1 }, ShikiUI.Animations.Medium)
-        task.wait(0.15)
-        self.Window.Visible = false
-        self.OpenButton.Visible = true
-    end
-end
-
-function ShikiUI:Show()
-    if not self.Visible then
-        self:Toggle()
-    end
-end
-
-function ShikiUI:Hide()
-    if self.Visible then
-        self:Toggle()
-    end
-end
-
--- ============================================================
--- DESTROY
--- ============================================================
-function ShikiUI:Destroy()
+function Lib:Destroy()
     self.Gui:Destroy()
 end
 
--- ============================================================
--- RETURN
--- ============================================================
-return ShikiUI
+return Lib
