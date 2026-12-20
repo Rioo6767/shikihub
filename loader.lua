@@ -126,13 +126,14 @@ end
 -- HTTP LOADER
 -- ============================================================
 local function httpGet(url)
+    local bust = url .. (string.find(url, "?", 1, true) and "&" or "?") .. "t=" .. tostring(math.floor(tick()))
     local success, result = pcall(function()
-        return game:HttpGet(url, true)
+        return game:HttpGet(bust, true)
     end)
     if success and type(result) == "string" and #result > 0 then
         return result
     end
-    print("[ShikiHub] HTTP gagal:", url, tostring(result))
+    warn("[ShikiHub] HTTP gagal:", url, tostring(result))
     return nil
 end
 
@@ -140,13 +141,13 @@ local function loadFromGitHub(path)
     local url = REPO_URL .. "/" .. path
     local src = httpGet(url)
     if not src then 
-        print("[ShikiHub] Gagal fetch:", url)
+        warn("[ShikiHub] Gagal fetch:", url)
         return nil, "Gagal fetch: " .. url 
     end
     
-    local fn, err = loadstring(src)
+    local fn, err = loadstring(src, "@" .. path)
     if not fn then 
-        print("[ShikiHub] Syntax error di", path, ":", tostring(err))
+        warn("[ShikiHub] Syntax error di", path, ":", tostring(err))
         return nil, "Syntax error: " .. tostring(err) 
     end
     
@@ -268,7 +269,15 @@ task.spawn(function()
         return
     end
     
-    local ShikiUI = uiFn()
+    local okUI, ShikiUI = pcall(uiFn)
+    if not okUI or not ShikiUI then
+        warn("[ShikiHub] Error ShikiUI:", tostring(ShikiUI))
+        setStatus("Error UI: " .. tostring(ShikiUI))
+        task.wait(2.5)
+        closeLoading()
+        glob.Alive = false
+        return
+    end
     
     setStatus("Memuat " .. gameCfg.Name .. "...")
     task.wait(0.1)
@@ -277,7 +286,7 @@ task.spawn(function()
     local modFn, modErr = loadFromGitHub(gameCfg.Module)
     if not modFn then
         setStatus(tostring(modErr))
-        task.wait(2)
+        task.wait(2.5)
         closeLoading()
         glob.Alive = false
         return
@@ -287,8 +296,17 @@ task.spawn(function()
     task.wait(0.1)
     
     -- Initialize game module
-    print("[ShikiHub] Memanggil modul:", gameCfg.Module)
-    local ok, res = pcall(modFn(), {
+    warn("[ShikiHub] Memanggil modul:", gameCfg.Module)
+    local okMod, modInit = pcall(modFn)
+    if not okMod or type(modInit) ~= "function" then
+        warn("[ShikiHub] Error load modul:", tostring(modInit))
+        setStatus("Error modul: " .. tostring(modInit))
+        task.wait(2.5)
+        closeLoading()
+        glob.Alive = false
+        return
+    end
+    local ok, res = pcall(modInit, {
         Global     = glob,
         GameConfig = gameCfg,
         UI         = ShikiUI,
@@ -296,9 +314,9 @@ task.spawn(function()
     })
     
     if not ok then
-        print("[ShikiHub] Error inisialisasi:", tostring(res))
+        warn("[ShikiHub] Error inisialisasi:", tostring(res))
         setStatus("Error: " .. tostring(res))
-        task.wait(2)
+        task.wait(2.5)
         closeLoading()
         glob.Alive = false
         return
