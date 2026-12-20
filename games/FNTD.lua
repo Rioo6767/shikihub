@@ -1043,6 +1043,9 @@ local function runMacro(macro, myMatch)
  Log("[PLAY] Makro selesai untuk match ini. Menunggu match berikutnya...")
  return "done"
 end
+local function inMatch()
+ return (R.Summon ~= nil and R.Upgrade ~= nil and R.Sell ~= nil and R.Target ~= nil)
+end
 local function playLoop()
  while ALIVE and state.playing do
   local m = state.loaded
@@ -1052,12 +1055,17 @@ local function playLoop()
    if uiRefresh then uiRefresh() end
    break
   end
-  while ALIVE and state.playing and genv.FNTD_WaveKnown and state.wave < 1 do task.wait(0.25) end
+  if not inMatch() then
+   while ALIVE and state.playing and not inMatch() do task.wait(1.5) end
+   if not (ALIVE and state.playing) then break end
+  end
+  while ALIVE and state.playing and inMatch() and genv.FNTD_WaveKnown and state.wave < 1 do task.wait(0.25) end
   if not (ALIVE and state.playing) then break end
+  if not inMatch() then continue end
   local myMatch = state.matchId
   local res = runMacro(m, myMatch)
   if res == "done" or state.haltMatch == myMatch then
-   while ALIVE and state.playing and state.matchId == myMatch do task.wait(0.25) end
+   while ALIVE and state.playing and state.matchId == myMatch do task.wait(0.5) end
   end
   task.wait(0.3)
  end
@@ -1074,11 +1082,12 @@ local function startPlay()
  if not state.loaded or #state.loaded.steps == 0 then
   Log("[!] Belum ada makro. Record atau Muat dulu.") return
  end
- if not (R.Summon and R.Upgrade and R.Sell and R.Target) then
-  Log("[!] Remote tower belum ketemu") return
- end
  state.playing = true
- Log("[PLAY] Aktif. Makro akan jalan di match ini / match berikutnya.")
+ if inMatch() then
+  Log("[PLAY] Aktif. Makro akan jalan di match ini / match berikutnya.")
+ else
+  Log("[PLAY] Standby di Lobby. Makro otomatis jalan saat masuk Match.")
+ end
  if uiRefresh then uiRefresh() end
  if not state.loopRunning then
   state.loopRunning = true
@@ -1686,7 +1695,7 @@ local function buildUI(keepOpen)
  })
  local recBtn, playBtn = ctrlBtns[1], ctrlBtns[2]
  pk:AddInfo({ Name = "Status", Value = function()
-  return ("W%d | $%d"):format(state.wave, math.floor(state.cash))
+  return inMatch() and ("W%d | $%d"):format(state.wave, math.floor(state.cash)) or "Lobby"
  end })
  pk:AddInfo({ Name = "Makro", Value = function()
   local m = state.loaded
