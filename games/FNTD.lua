@@ -404,11 +404,11 @@ return function(ctx)
     })
     
     -- Tab: Kontrol
-    local mainTab = window:Tab({ Title = "Kontrol", Icon = "rbxassetid://3926305904" })
+    local mainTab = window:AddTab("Kontrol", { Icon = "◈" })
     
-    mainTab:Section({ Title = "Macro Controls" })
+    mainTab:AddSection("Macro Controls")
     
-    local recBtn = mainTab:Button({ Title = "⏺ Start Record", Color = ShikiUI.Theme.Danger, Callback = function()
+    local recBtn = mainTab:AddButton({ Text = "⏺ Start Record", Style = "danger", Callback = function()
         if state.recording then
             stopRecord()
             recBtn.Text = "⏺ Start Record"
@@ -418,7 +418,7 @@ return function(ctx)
         end
     end })
     
-    local playBtn = mainTab:Button({ Title = "▶ Play Macro", Color = ShikiUI.Theme.Success, Callback = function()
+    local playBtn = mainTab:AddButton({ Text = "▶ Play Macro", Style = "success", Callback = function()
         if state.playing then
             stopPlay()
             playBtn.Text = "▶ Play Macro"
@@ -428,88 +428,88 @@ return function(ctx)
         end
     end })
     
-    mainTab:Info({ Title = "Status", Value = function() return inMatch() and ("W%d | $%d"):format(state.wave, math.floor(state.cash)) or "Lobby" end })
-    mainTab:Info({ Title = "Macro", Value = function() return state.loaded and state.loaded.name or "-" end })
-    mainTab:Info({ Title = "Progress", Value = function() return state.progress or "-" end })
+    mainTab:AddInfo({ Name = "Status", Value = function() return inMatch() and ("W%d | $%d"):format(state.wave, math.floor(state.cash)) or "Lobby" end })
+    mainTab:AddInfo({ Name = "Macro", Value = function() return state.loaded and state.loaded.name or "-" end })
+    mainTab:AddInfo({ Name = "Progress", Value = function() return state.progress or "-" end })
     
-    mainTab:Section({ Title = "Auto Features" })
+    mainTab:AddSection("Auto Features")
     
-    mainTab:Toggle({ Title = "Auto Vote Speed", Default = cfg.autoSpeed, Callback = function(v) cfg.autoSpeed = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Play Again", Default = cfg.autoPlayAgain, Callback = function(v) cfg.autoPlayAgain = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Play on Rejoin", Default = cfg.autoRejoin, Callback = function(v) cfg.autoRejoin = v saveSettings() end })
-    mainTab:Toggle({ Title = "Anti AFK", Default = cfg.antiAfk, Callback = function(v) cfg.antiAfk = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Execute", Default = cfg.autoExec, Callback = function(v) cfg.autoExec = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Claim Playtime", Default = cfg.autoClaim, Callback = function(v) cfg.autoClaim = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Vote Speed", Default = cfg.autoSpeed, Callback = function(v) cfg.autoSpeed = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Play Again", Default = cfg.autoPlayAgain, Callback = function(v) cfg.autoPlayAgain = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Play on Rejoin", Default = cfg.autoRejoin, Callback = function(v) cfg.autoRejoin = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Anti AFK", Default = cfg.antiAfk, Callback = function(v) cfg.antiAfk = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Execute", Default = cfg.autoExec, Callback = function(v) cfg.autoExec = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Claim Playtime", Default = cfg.autoClaim, Callback = function(v) cfg.autoClaim = v saveSettings() end })
     
     -- Tab: Macro
-    local macroTab = window:Tab({ Title = "Macro", Icon = "rbxassetid://3926305904" })
+    local macroTab = window:AddTab("Macro", { Icon = "▤" })
     
-    macroTab:Section({ Title = "Save/Load Macro" })
+    macroTab:AddSection("Save/Load Macro")
     
-    local macroName = macroTab:Input({ Title = "Macro Name", Placeholder = "Enter name..." })
+    local macroName = macroTab:AddInput({ Name = "Macro Name", Placeholder = "Enter name..." })
     
-    macroTab:Button({ Title = "💾 Save", Callback = function()
+    macroTab:AddButton({ Text = "💾 Save", Callback = function()
         local name = macroName:Get()
         if name and name ~= "" then saveMacro(name) end
     end })
     
-    macroTab:Button({ Title = "📂 Load", Callback = function()
+    macroTab:AddButton({ Text = "📂 Load", Callback = function()
         local name = macroName:Get()
         if name and name ~= "" then loadMacro(name) end
     end })
     
-    macroTab:Button({ Title = "🗑 Delete", Color = ShikiUI.Theme.Danger, Callback = function()
+    macroTab:AddButton({ Text = "🗑 Delete", Style = "danger", Callback = function()
         local name = macroName:Get()
         if name and name ~= "" then deleteMacro(name) end
     end })
     
-    macroTab:Section({ Title = "Saved Macros" })
-    local macroList = macroTab:Log({ Height = 120 })
+    macroTab:AddSection("Saved Macros")
+    local macroList = macroTab:AddLog({ Height = 120 })
     for _, name in ipairs(listMacros()) do
         macroList:Add(name)
     end
     
     -- Tab: Vote
-    local voteTab = window:Tab({ Title = "Vote", Icon = "rbxassetid://3926305904" })
+    local voteTab = window:AddTab("Vote", { Icon = "✓" })
     
-    voteTab:Section({ Title = "Auto Vote" })
-    voteTab:Toggle({ Title = "Auto Vote Map", Default = cfg.autoVote, Callback = function(v) cfg.autoVote = v saveSettings() end })
+    voteTab:AddSection("Auto Vote")
+    voteTab:AddToggle({ Name = "Auto Vote Map", Default = cfg.autoVote, Callback = function(v) cfg.autoVote = v saveSettings() end })
     
-    voteTab:Dropdown({ Title = "Vote Mode", Options = {"normal", "endless"}, Default = cfg.voteMode, Callback = function(v) cfg.voteMode = v saveSettings() end })
+    voteTab:AddDropdown({ Name = "Vote Mode", Options = {"normal", "endless"}, Default = cfg.voteMode, Callback = function(v) cfg.voteMode = v saveSettings() end })
     
-    voteTab:Section({ Title = "Normal Settings" })
-    voteTab:Input({ Title = "Map", Default = cfg.voteMap, Callback = function(v) cfg.voteMap = v saveSettings() end })
-    voteTab:Input({ Title = "Night (1-6)", Default = tostring(cfg.voteNight), Callback = function(v) cfg.voteNight = tonumber(v) or 1 saveSettings() end })
+    voteTab:AddSection("Normal Settings")
+    voteTab:AddInput({ Name = "Map", Default = cfg.voteMap, Callback = function(v) cfg.voteMap = v saveSettings() end })
+    voteTab:AddInput({ Name = "Night (1-6)", Default = tostring(cfg.voteNight), Callback = function(v) cfg.voteNight = tonumber(v) or 1 saveSettings() end })
     
-    voteTab:Section({ Title = "Endless Settings" })
-    voteTab:Input({ Title = "Map (1-9)", Default = tostring(cfg.endlessPick), Callback = function(v) cfg.endlessPick = tonumber(v) or 1 saveSettings() end })
+    voteTab:AddSection("Endless Settings")
+    voteTab:AddInput({ Name = "Map (1-9)", Default = tostring(cfg.endlessPick), Callback = function(v) cfg.endlessPick = tonumber(v) or 1 saveSettings() end })
     
     -- Tab: Sell
-    local sellTab = window:Tab({ Title = "Sell", Icon = "rbxassetid://3926305904" })
+    local sellTab = window:AddTab("Sell", { Icon = "✦" })
     
-    sellTab:Section({ Title = "Auto Sell" })
-    sellTab:Toggle({ Title = "Auto Sell All", Default = cfg.autoSell, Callback = function(v) cfg.autoSell = v saveSettings() end })
-    sellTab:Input({ Title = "At Wave", Default = tostring(cfg.autoSellWave), Callback = function(v) cfg.autoSellWave = tonumber(v) or 50 saveSettings() end })
+    sellTab:AddSection("Auto Sell")
+    sellTab:AddToggle({ Name = "Auto Sell All", Default = cfg.autoSell, Callback = function(v) cfg.autoSell = v saveSettings() end })
+    sellTab:AddInput({ Name = "At Wave", Default = tostring(cfg.autoSellWave), Callback = function(v) cfg.autoSellWave = tonumber(v) or 50 saveSettings() end })
     
-    sellTab:Button({ Title = "💸 Sell All Now", Color = ShikiUI.Theme.Danger, Callback = function()
+    sellTab:AddButton({ Text = "💸 Sell All Now", Style = "danger", Callback = function()
         Log("[SELL] Selling all towers...")
         -- Sell logic would go here
     end })
     
     -- Tab: Enchant
-    local enchantTab = window:Tab({ Title = "Enchant", Icon = "rbxassetid://3926305904" })
+    local enchantTab = window:AddTab("Enchant", { Icon = "◎" })
     
-    enchantTab:Section({ Title = "Auto Enchant" })
-    enchantTab:Toggle({ Title = "Auto Enchant", Default = cfg.autoEnchant, Callback = function(v) cfg.autoEnchant = v saveSettings() end })
+    enchantTab:AddSection("Auto Enchant")
+    enchantTab:AddToggle({ Name = "Auto Enchant", Default = cfg.autoEnchant, Callback = function(v) cfg.autoEnchant = v saveSettings() end })
     
-    enchantTab:Button({ Title = "🔍 Diagnose Enchant", Callback = function()
+    enchantTab:AddButton({ Text = "🔍 Diagnose Enchant", Callback = function()
         Log("[ENCH] Diagnosing...")
     end })
     
     -- Tab: Log
-    local logTab = window:Tab({ Title = "Log", Icon = "rbxassetid://3926305904" })
+    local logTab = window:AddTab("Log", { Icon = "≡" })
     
-    local logView = logTab:Log({ Height = 200 })
+    local logView = logTab:AddLog({ Height = 200 })
     state.logAdd = function(msg)
         logView:Add(msg)
     end
@@ -519,26 +519,26 @@ return function(ctx)
         logView:Add(line)
     end
     
-    logTab:Button({ Title = "📋 Copy Log", Callback = function()
+    logTab:AddButton({ Text = "📋 Copy Log", Callback = function()
         if setclipboard then
             setclipboard(table.concat(logLines, "\n"))
             window:Notify({ Title = "Log", Content = "Copied to clipboard" })
         end
     end })
     
-    logTab:Button({ Title = "🧹 Clear Log", Callback = function()
+    logTab:AddButton({ Text = "🧹 Clear Log", Callback = function()
         logView:Clear()
         logLines = {}
     end })
     
     -- Tab: Settings
-    local settingsTab = window:Tab({ Title = "Settings", Icon = "rbxassetid://3926305904" })
+    local settingsTab = window:AddTab("Settings", { Icon = "⚙" })
     
-    settingsTab:Section({ Title = "Info" })
-    settingsTab:Info({ Title = "Folder", Value = CONFIG.Folder })
-    settingsTab:Info({ Title = "Version", Value = VERSION })
+    settingsTab:AddSection("Info")
+    settingsTab:AddInfo({ Name = "Folder", Value = CONFIG.Folder })
+    settingsTab:AddInfo({ Name = "Version", Value = VERSION })
     
-    settingsTab:Button({ Title = "Reset Settings", Color = ShikiUI.Theme.Warning, Callback = function()
+    settingsTab:AddButton({ Text = "Reset Settings", Callback = function()
         cfg = {
             autoSpeed = false, autoPlayAgain = false, autoRejoin = false, walkToTower = false,
             antiAfk = true, autoExec = false, autoClaim = false, autoVote = false,

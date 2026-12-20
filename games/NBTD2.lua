@@ -447,11 +447,11 @@ return function(ctx)
     })
     
     -- Tab: Main
-    local mainTab = window:Tab({ Title = "Main", Icon = "rbxassetid://3926305904", IconColor = ShikiUI.Theme.Accent })
+    local mainTab = window:AddTab("Main", { Icon = "◈" })
     
-    mainTab:Section({ Title = "Macro" })
+    mainTab:AddSection("Macro")
     
-    local recBtn = mainTab:Button({ Title = "⏺ Start Record", Color = ShikiUI.Theme.Danger, Callback = function()
+    local recBtn = mainTab:AddButton({ Text = "⏺ Start Record", Style = "danger", Callback = function()
         if state.recording then
             stopRecord()
             recBtn.Text = "⏺ Start Record"
@@ -461,7 +461,7 @@ return function(ctx)
         end
     end })
     
-    local playBtn = mainTab:Button({ Title = "▶ Play Macro", Color = ShikiUI.Theme.Success, Callback = function()
+    local playBtn = mainTab:AddButton({ Text = "▶ Play Macro", Style = "success", Callback = function()
         if state.playing then
             stopPlay()
             playBtn.Text = "▶ Play Macro"
@@ -471,29 +471,29 @@ return function(ctx)
         end
     end })
     
-    mainTab:Info({ Title = "Status", Value = function() return state.playing and "Playing" or (state.recording and "Recording" or "Idle") end })
-    mainTab:Info({ Title = "Macro", Value = function() return state.loaded and state.loaded.name or "-" end })
-    mainTab:Info({ Title = "Progress", Value = function() return state.progress or "-" end })
-    mainTab:Info({ Title = "Cash", Value = function() return tostring(math.floor(state.cash)) end })
-    mainTab:Info({ Title = "Wave", Value = function() return tostring(state.wave) end })
+    mainTab:AddInfo({ Name = "Status", Value = function() return state.playing and "Playing" or (state.recording and "Recording" or "Idle") end })
+    mainTab:AddInfo({ Name = "Macro", Value = function() return state.loaded and state.loaded.name or "-" end })
+    mainTab:AddInfo({ Name = "Progress", Value = function() return state.progress or "-" end })
+    mainTab:AddInfo({ Name = "Cash", Value = function() return tostring(math.floor(state.cash)) end })
+    mainTab:AddInfo({ Name = "Wave", Value = function() return tostring(state.wave) end })
     
-    mainTab:Section({ Title = "Auto Features" })
+    mainTab:AddSection("Auto Features")
     
-    mainTab:Toggle({ Title = "Auto Play", Default = cfg.autoPlay, Callback = function(v) cfg.autoPlay = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Replay", Default = cfg.autoReplay, Callback = function(v) cfg.autoReplay = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Speed Vote", Default = cfg.autoSpeed, Callback = function(v) cfg.autoSpeed = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Skip", Default = cfg.autoSkip, Callback = function(v) cfg.autoSkip = v saveSettings() end })
-    mainTab:Toggle({ Title = "Auto Sell @Wave", Default = cfg.autoSell, Callback = function(v) cfg.autoSell = v saveSettings() end })
-    mainTab:Toggle({ Title = "Anti AFK", Default = cfg.antiAfk, Callback = function(v) cfg.antiAfk = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Play", Default = cfg.autoPlay, Callback = function(v) cfg.autoPlay = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Replay", Default = cfg.autoReplay, Callback = function(v) cfg.autoReplay = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Speed Vote", Default = cfg.autoSpeed, Callback = function(v) cfg.autoSpeed = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Skip", Default = cfg.autoSkip, Callback = function(v) cfg.autoSkip = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Auto Sell @Wave", Default = cfg.autoSell, Callback = function(v) cfg.autoSell = v saveSettings() end })
+    mainTab:AddToggle({ Name = "Anti AFK", Default = cfg.antiAfk, Callback = function(v) cfg.antiAfk = v saveSettings() end })
     
     -- Tab: Macro Manager
-    local macroTab = window:Tab({ Title = "Macro", Icon = "rbxassetid://3926305904" })
+    local macroTab = window:AddTab("Macro", { Icon = "▤" })
     
-    macroTab:Section({ Title = "Save/Load" })
+    macroTab:AddSection("Save/Load")
     
-    local macroName = macroTab:Input({ Title = "Macro Name", Placeholder = "Enter name..." })
+    local macroName = macroTab:AddInput({ Name = "Macro Name", Placeholder = "Enter name..." })
     
-    macroTab:Button({ Title = "💾 Save Macro", Callback = function()
+    macroTab:AddButton({ Text = "💾 Save Macro", Callback = function()
         if macroName:Get() and macroName:Get() ~= "" then
             saveMacro(macroName:Get())
         else
@@ -501,7 +501,7 @@ return function(ctx)
         end
     end })
     
-    macroTab:Button({ Title = "📂 Load Macro", Callback = function()
+    macroTab:AddButton({ Text = "📂 Load Macro", Callback = function()
         if macroName:Get() and macroName:Get() ~= "" then
             loadMacro(macroName:Get())
         else
@@ -509,27 +509,27 @@ return function(ctx)
         end
     end })
     
-    macroTab:Button({ Title = "🗑 Delete Macro", Color = ShikiUI.Theme.Danger, Callback = function()
+    macroTab:AddButton({ Text = "🗑 Delete Macro", Style = "danger", Callback = function()
         if macroName:Get() and macroName:Get() ~= "" then
             deleteMacro(macroName:Get())
         end
     end })
     
-    macroTab:Section({ Title = "Saved Macros" })
+    macroTab:AddSection("Saved Macros")
     
-    local macroList = macroTab:Log({ Height = 150 })
+    local macroList = macroTab:AddLog({ Height = 150 })
     for _, name in ipairs(listMacros()) do
         macroList:Add(name)
     end
     
     -- Tab: Settings
-    local settingsTab = window:Tab({ Title = "Settings", Icon = "rbxassetid://3926305904" })
+    local settingsTab = window:AddTab("Settings", { Icon = "⚙" })
     
-    settingsTab:Section({ Title = "Configuration" })
-    settingsTab:Info({ Title = "Macro Folder", Value = CONFIG.Folder })
-    settingsTab:Info({ Title = "Version", Value = "2.0" })
+    settingsTab:AddSection("Configuration")
+    settingsTab:AddInfo({ Name = "Macro Folder", Value = CONFIG.Folder })
+    settingsTab:AddInfo({ Name = "Version", Value = "2.0" })
     
-    settingsTab:Button({ Title = "Reset Settings", Color = ShikiUI.Theme.Warning, Callback = function()
+    settingsTab:AddButton({ Text = "Reset Settings", Callback = function()
         cfg = {
             autoPlay = false, autoReplay = false, autoStart = false, autoSpeed = false,
             autoVote = false, autoSkip = false, autoSell = false, autoAbility = false,
