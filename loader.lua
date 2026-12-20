@@ -2,10 +2,10 @@
     ShikiHub Multi-Game Loader (GitHub Version)
     
     Usage:
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/Rioo6767/shikihub/main/loader.lua"))()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/USERNAME/ShikiHub/main/loader.lua"))()
     
     Structure:
-        /shikihub/
+        /ShikiHub/
         ├── loader.lua
         ├── ShikiUI.lua
         └── games/
@@ -81,7 +81,7 @@ local GAMES = {
         Short  = "NBTD2",
         Module = "games/NBTD2.lua",
         Folder = "ShikiHubMacros_NBTD2",
-        Ids    = { 10787596341, 105214520989640 },
+        Ids    = { },
         Keys   = { "noob tower defense", "nbtd" },
     },
     FNTD = {
@@ -89,7 +89,7 @@ local GAMES = {
         Short  = "FNTD",
         Module = "games/FNTD.lua",
         Folder = "ShikiHubMacros_FNTD",
-        Ids    = { 101431280897474 },
+        Ids    = { 10787596341, 105214520989640 },
         Keys   = { "five night td", "fntd" },
     },
 }
