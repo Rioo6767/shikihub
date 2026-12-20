@@ -521,17 +521,19 @@ function Lib:Select(name)
             tab.Frame.Visible = true
             tw(tab.Button, {BackgroundTransparency = 0.85, BackgroundColor3 = Lib.Theme.Card})
             tw(tab.IconBg, {BackgroundColor3 = Lib.Theme.Accent})
-            tw(tab.IconBg, {BackgroundColor3 = Lib.Theme.Accent})
             tab.TextLabel.TextColor3 = Lib.Theme.Text
-            tab.IconBg.UIStroke.Transparency = 1
-            tab.IconBg.BoxShadow = true
+            if tab.IconBg:FindFirstChild("UIStroke") then
+                tab.IconBg.UIStroke.Transparency = 1
+            end
             self.Selected = tab
         else
             tab.Frame.Visible = false
             tw(tab.Button, {BackgroundTransparency = 1})
             tw(tab.IconBg, {BackgroundColor3 = Lib.Theme.Field})
             tab.TextLabel.TextColor3 = Lib.Theme.Sub
-            tab.IconBg.UIStroke.Transparency = 0.5
+            if tab.IconBg:FindFirstChild("UIStroke") then
+                tab.IconBg.UIStroke.Transparency = 0.5
+            end
         end
     end
 end
