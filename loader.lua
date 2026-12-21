@@ -190,7 +190,17 @@ local root = new("Frame", {
     BackgroundTransparency = 1,
 }, loadingGui)
 
+-- Get font with fallback
+local function getFont(enumFont)
+    local ok, font = pcall(function() return Font.fromEnum(enumFont) end)
+    if ok and typeof(font) == "Font" then
+        return font
+    end
+    return enumFont
+end
+
 -- Title text (center top)
+local titleFont = getFont(Enum.Font.GothamBold)
 local title = new("TextLabel", {
     AnchorPoint = Vector2.new(0.5, 0),
     Position = UDim2.fromScale(0.5, 0.08),
@@ -198,11 +208,16 @@ local title = new("TextLabel", {
     BackgroundTransparency = 1,
     Text = "ShikiHub",
     TextColor3 = Color3.fromRGB(240, 240, 245),
-    FontFace = Font.fromEnum(Enum.Font.GothamBold),
     TextSize = 32,
 }, root)
+if typeof(titleFont) == "Font" then
+    title.FontFace = titleFont
+else
+    title.Font = titleFont
+end
 
 -- Subtitle (status text)
+local subFont = getFont(Enum.Font.Gotham)
 local subtitle = new("TextLabel", {
     AnchorPoint = Vector2.new(0.5, 0),
     Position = UDim2.fromScale(0.5, 0.16),
@@ -210,10 +225,14 @@ local subtitle = new("TextLabel", {
     BackgroundTransparency = 1,
     Text = "Initializing...",
     TextColor3 = Color3.fromRGB(180, 180, 190),
-    FontFace = Font.fromEnum(Enum.Font.Gotham),
     TextSize = 16,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, root)
+if typeof(subFont) == "Font" then
+    subtitle.FontFace = subFont
+else
+    subtitle.Font = subFont
+end
 
 -- Status update function
 local function setStatus(text)

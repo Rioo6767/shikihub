@@ -60,7 +60,7 @@ end
 
 -- Helper: return property name (Font or FontFace) dan value
 local function getFontProp(fontVal)
-    if type(fontVal) == "userdata" and fontVal.IsA and fontVal:IsA("Font") then
+    if typeof(fontVal) == "Font" then
         return "FontFace", fontVal
     else
         return "Font", fontVal
@@ -90,7 +90,7 @@ local function new(class, props, parent)
     if o:IsA("GuiButton") then o.AutoButtonColor = false end
     -- Set font based on type
     if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-        if props.FontFace and type(props.FontFace) == "userdata" then
+        if props.FontFace and typeof(props.FontFace) == "Font" then
             o.FontFace = props.FontFace
         elseif props.FontFace then
             o.Font = props.FontFace
