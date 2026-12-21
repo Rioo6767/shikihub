@@ -51,6 +51,22 @@ pcall(function()
     Lib.Font.M = Font.fromEnum(Enum.Font.GothamMedium)
     Lib.Font.B = Font.fromEnum(Enum.Font.GothamBold)
 end)
+-- Fallback untuk executor yang tidak support Font.fromEnum
+if not Lib.Font.M then
+    Lib.Font.R = Enum.Font.Gotham
+    Lib.Font.M = Enum.Font.GothamMedium
+    Lib.Font.B = Enum.Font.GothamBold
+end
+
+-- Helper: return property name (Font or FontFace) dan value
+local function getFontProp(fontVal)
+    if type(fontVal) == "userdata" and fontVal.IsA and fontVal:IsA("Font") then
+        return "FontFace", fontVal
+    else
+        return "Font", fontVal
+    end
+end
+
 Lib.Fast = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 Lib.Slow = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
@@ -62,12 +78,26 @@ end
 local function new(class, props, parent)
     props = props or {}
     local o = Instance.new(class)
-    for k, v in pairs(props) do o[k] = v end
+    -- Handle FontFace prop: convert to Font if needed
+    for k, v in pairs(props) do
+        if k == "FontFace" and type(v) ~= "userdata" then
+            -- Skip, will use Font instead
+        else
+            o[k] = v
+        end
+    end
     if o:IsA("GuiObject") then o.BorderSizePixel = 0 end
     if o:IsA("GuiButton") then o.AutoButtonColor = false end
-    if props.FontFace == nil and Lib.Font.M
-    and (o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")) then
-        pcall(function() o.FontFace = Lib.Font.M end)
+    -- Set font based on type
+    if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+        if props.FontFace and type(props.FontFace) == "userdata" then
+            o.FontFace = props.FontFace
+        elseif props.FontFace then
+            o.Font = props.FontFace
+        elseif Lib.Font.M then
+            local propName, fontVal = getFontProp(Lib.Font.M)
+            o[propName] = fontVal
+        end
     end
     if parent then o.Parent = parent end
     return o
