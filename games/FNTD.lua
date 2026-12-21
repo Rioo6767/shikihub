@@ -1,6 +1,6 @@
 --[[
     ShikiHub Module: Five Night TD Legacy
-    Version: 2.0 - ShikiUI v4
+    Version: 2.1 - ShikiUI v4 (Rayfield-style API)
 ]]
 return function(ctx)
     ctx = ctx or {}
@@ -20,7 +20,7 @@ return function(ctx)
     -- ============================================================
     -- VERSION & CONFIG
     -- ============================================================
-    local VERSION = "2.0"
+    local VERSION = "2.1"
     
     local CONFIG = {
         Folder = ctx.GameConfig and ctx.GameConfig.Folder or "ShikiHubMacros_FNTD",
@@ -388,7 +388,7 @@ return function(ctx)
     end
     
     -- ============================================================
-    -- UI (ShikiUI v4)
+    -- UI (ShikiUI v4 - Rayfield-style API)
     -- ============================================================
     local ShikiUI = ctx.UI
     if not ShikiUI then
@@ -396,120 +396,162 @@ return function(ctx)
         return { win = nil, gui = nil }
     end
     
-    local window = ShikiUI.new({
-        Title = "ShikiHub",
-        Subtitle = (ctx.GameConfig and ctx.GameConfig.Name) or "Five Night TD Legacy",
-        Folder = CONFIG.Folder,
-        Logo = ctx.Logo,
+    local Window = ShikiUI.CreateWindow({
+        Name = "ShikiHub | FNTD",
+        LoadingTitle = "Loading ShikiHub...",
+        LoadingSubtitle = (ctx.GameConfig and ctx.GameConfig.Name) or "Five Night TD Legacy",
+        ConfigurationSaving = {
+            Enabled = true,
+            FolderName = CONFIG.Folder,
+            FileName = "config"
+        },
     })
     
     -- Tab: Kontrol
-    local mainTab = window:AddTab("Kontrol", { Icon = "◈" })
+    local MainTab = Window:CreateTab("Kontrol", "home")
     
-    mainTab:AddSection("Macro Controls")
+    MainTab:CreateSection("Macro Controls")
     
-    local recBtn = mainTab:AddButton({ Text = "⏺ Start Record", Style = "danger", Callback = function()
-        if state.recording then
-            stopRecord()
-            recBtn.Text = "⏺ Start Record"
-        else
-            startRecord()
-            recBtn.Text = "⏹ Stop Record"
+    local recBtn = MainTab:CreateButton({
+        Name = "⏺ Start Record",
+        Callback = function()
+            if state.recording then
+                stopRecord()
+                recBtn.Name = "⏺ Start Record"
+            else
+                startRecord()
+                recBtn.Name = "⏹ Stop Record"
+            end
         end
-    end })
+    })
     
-    local playBtn = mainTab:AddButton({ Text = "▶ Play Macro", Style = "success", Callback = function()
-        if state.playing then
-            stopPlay()
-            playBtn.Text = "▶ Play Macro"
-        else
-            startPlay()
-            playBtn.Text = "⏹ Stop"
+    local playBtn = MainTab:CreateButton({
+        Name = "▶ Play Macro",
+        Callback = function()
+            if state.playing then
+                stopPlay()
+                playBtn.Name = "▶ Play Macro"
+            else
+                startPlay()
+                playBtn.Name = "⏹ Stop"
+            end
         end
-    end })
+    })
     
-    mainTab:AddInfo({ Name = "Status", Value = function() return inMatch() and ("W%d | $%d"):format(state.wave, math.floor(state.cash)) or "Lobby" end })
-    mainTab:AddInfo({ Name = "Macro", Value = function() return state.loaded and state.loaded.name or "-" end })
-    mainTab:AddInfo({ Name = "Progress", Value = function() return state.progress or "-" end })
+    MainTab:CreateLabel({ Name = "Status: " .. (function() return inMatch() and ("W%d | $%d"):format(state.wave, math.floor(state.cash)) or "Lobby" end) })
+    MainTab:CreateLabel({ Name = "Macro: " .. (state.loaded and state.loaded.name or "-") })
+    MainTab:CreateLabel({ Name = "Progress: " .. (state.progress or "-") })
     
-    mainTab:AddSection("Auto Features")
+    MainTab:CreateSection("Auto Features")
     
-    mainTab:AddToggle({ Name = "Auto Vote Speed", Default = cfg.autoSpeed, Callback = function(v) cfg.autoSpeed = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Play Again", Default = cfg.autoPlayAgain, Callback = function(v) cfg.autoPlayAgain = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Play on Rejoin", Default = cfg.autoRejoin, Callback = function(v) cfg.autoRejoin = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Anti AFK", Default = cfg.antiAfk, Callback = function(v) cfg.antiAfk = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Execute", Default = cfg.autoExec, Callback = function(v) cfg.autoExec = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Claim Playtime", Default = cfg.autoClaim, Callback = function(v) cfg.autoClaim = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Vote Speed", CurrentValue = cfg.autoSpeed, Flag = "autoSpeed", Callback = function(v) cfg.autoSpeed = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Play Again", CurrentValue = cfg.autoPlayAgain, Flag = "autoPlayAgain", Callback = function(v) cfg.autoPlayAgain = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Play on Rejoin", CurrentValue = cfg.autoRejoin, Flag = "autoRejoin", Callback = function(v) cfg.autoRejoin = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Anti AFK", CurrentValue = cfg.antiAfk, Flag = "antiAfk", Callback = function(v) cfg.antiAfk = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Execute", CurrentValue = cfg.autoExec, Flag = "autoExec", Callback = function(v) cfg.autoExec = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Claim Playtime", CurrentValue = cfg.autoClaim, Flag = "autoClaim", Callback = function(v) cfg.autoClaim = v saveSettings() end })
     
     -- Tab: Macro
-    local macroTab = window:AddTab("Macro", { Icon = "▤" })
+    local MacroTab = Window:CreateTab("Macro", "save")
     
-    macroTab:AddSection("Save/Load Macro")
+    MacroTab:CreateSection("Save/Load Macro")
     
-    local macroName = macroTab:AddInput({ Name = "Macro Name", Placeholder = "Enter name..." })
+    local macroName = MacroTab:CreateInput({
+        Name = "Macro Name",
+        PlaceholderText = "Enter name...",
+        Flag = "macroNameInput"
+    })
     
-    macroTab:AddButton({ Text = "💾 Save", Callback = function()
-        local name = macroName:Get()
-        if name and name ~= "" then saveMacro(name) end
-    end })
+    MacroTab:CreateButton({
+        Name = "💾 Save Macro",
+        Callback = function()
+            local name = macroName:Get()
+            if name and name ~= "" then saveMacro(name) end
+        end
+    })
     
-    macroTab:AddButton({ Text = "📂 Load", Callback = function()
-        local name = macroName:Get()
-        if name and name ~= "" then loadMacro(name) end
-    end })
+    MacroTab:CreateButton({
+        Name = "📂 Load Macro",
+        Callback = function()
+            local name = macroName:Get()
+            if name and name ~= "" then loadMacro(name) end
+        end
+    })
     
-    macroTab:AddButton({ Text = "🗑 Delete", Style = "danger", Callback = function()
-        local name = macroName:Get()
-        if name and name ~= "" then deleteMacro(name) end
-    end })
+    MacroTab:CreateButton({
+        Name = "🗑 Delete Macro",
+        Callback = function()
+            local name = macroName:Get()
+            if name and name ~= "" then deleteMacro(name) end
+        end
+    })
     
-    macroTab:AddSection("Saved Macros")
-    local macroList = macroTab:AddLog({ Height = 120 })
+    MacroTab:CreateSection("Saved Macros")
+    local macroList = MacroTab:CreateLog({ Height = 120 })
     for _, name in ipairs(listMacros()) do
         macroList:Add(name)
     end
     
     -- Tab: Vote
-    local voteTab = window:AddTab("Vote", { Icon = "✓" })
+    local VoteTab = Window:CreateTab("Vote", "check")
     
-    voteTab:AddSection("Auto Vote")
-    voteTab:AddToggle({ Name = "Auto Vote Map", Default = cfg.autoVote, Callback = function(v) cfg.autoVote = v saveSettings() end })
+    VoteTab:CreateSection("Auto Vote")
+    VoteTab:CreateToggle({ Name = "Auto Vote Map", CurrentValue = cfg.autoVote, Flag = "autoVote", Callback = function(v) cfg.autoVote = v saveSettings() end })
     
-    voteTab:AddDropdown({ Name = "Vote Mode", Options = {"normal", "endless"}, Default = cfg.voteMode, Callback = function(v) cfg.voteMode = v saveSettings() end })
+    VoteTab:CreateDropdown({
+        Name = "Vote Mode",
+        Options = {"normal", "endless"},
+        CurrentOption = cfg.voteMode,
+        Flag = "voteMode",
+        Callback = function(v) cfg.voteMode = v saveSettings() end
+    })
     
-    voteTab:AddSection("Normal Settings")
-    voteTab:AddInput({ Name = "Map", Default = cfg.voteMap, Callback = function(v) cfg.voteMap = v saveSettings() end })
-    voteTab:AddInput({ Name = "Night (1-6)", Default = tostring(cfg.voteNight), Callback = function(v) cfg.voteNight = tonumber(v) or 1 saveSettings() end })
+    VoteTab:CreateSection("Normal Settings")
+    VoteTab:CreateInput({ Name = "Map", CurrentValue = cfg.voteMap, Flag = "voteMap", Callback = function(v) cfg.voteMap = v saveSettings() end })
+    VoteTab:CreateInput({ Name = "Night (1-6)", CurrentValue = tostring(cfg.voteNight), Flag = "voteNight", Callback = function(v) cfg.voteNight = tonumber(v) or 1 saveSettings() end })
     
-    voteTab:AddSection("Endless Settings")
-    voteTab:AddInput({ Name = "Map (1-9)", Default = tostring(cfg.endlessPick), Callback = function(v) cfg.endlessPick = tonumber(v) or 1 saveSettings() end })
+    VoteTab:CreateSection("Endless Settings")
+    VoteTab:CreateInput({ Name = "Map (1-9)", CurrentValue = tostring(cfg.endlessPick), Flag = "endlessPick", Callback = function(v) cfg.endlessPick = tonumber(v) or 1 saveSettings() end })
     
     -- Tab: Sell
-    local sellTab = window:AddTab("Sell", { Icon = "✦" })
+    local SellTab = Window:CreateTab("Sell", "trash")
     
-    sellTab:AddSection("Auto Sell")
-    sellTab:AddToggle({ Name = "Auto Sell All", Default = cfg.autoSell, Callback = function(v) cfg.autoSell = v saveSettings() end })
-    sellTab:AddInput({ Name = "At Wave", Default = tostring(cfg.autoSellWave), Callback = function(v) cfg.autoSellWave = tonumber(v) or 50 saveSettings() end })
+    SellTab:CreateSection("Auto Sell")
+    SellTab:CreateToggle({ Name = "Auto Sell All", CurrentValue = cfg.autoSell, Flag = "autoSell", Callback = function(v) cfg.autoSell = v saveSettings() end })
+    SellTab:CreateSlider({
+        Name = "At Wave",
+        Range = {1, 100},
+        Increment = 1,
+        Suffix = "",
+        CurrentValue = cfg.autoSellWave,
+        Flag = "autoSellWave",
+        Callback = function(v) cfg.autoSellWave = v saveSettings() end
+    })
     
-    sellTab:AddButton({ Text = "💸 Sell All Now", Style = "danger", Callback = function()
-        Log("[SELL] Selling all towers...")
-        -- Sell logic would go here
-    end })
+    SellTab:CreateButton({
+        Name = "💸 Sell All Now",
+        Callback = function()
+            Log("[SELL] Selling all towers...")
+        end
+    })
     
     -- Tab: Enchant
-    local enchantTab = window:AddTab("Enchant", { Icon = "◎" })
+    local EnchantTab = Window:CreateTab("Enchant", "sparkles")
     
-    enchantTab:AddSection("Auto Enchant")
-    enchantTab:AddToggle({ Name = "Auto Enchant", Default = cfg.autoEnchant, Callback = function(v) cfg.autoEnchant = v saveSettings() end })
+    EnchantTab:CreateSection("Auto Enchant")
+    EnchantTab:CreateToggle({ Name = "Auto Enchant", CurrentValue = cfg.autoEnchant, Flag = "autoEnchant", Callback = function(v) cfg.autoEnchant = v saveSettings() end })
     
-    enchantTab:AddButton({ Text = "🔍 Diagnose Enchant", Callback = function()
-        Log("[ENCH] Diagnosing...")
-    end })
+    EnchantTab:CreateButton({
+        Name = "🔍 Diagnose Enchant",
+        Callback = function()
+            Log("[ENCH] Diagnosing...")
+        end
+    })
     
     -- Tab: Log
-    local logTab = window:AddTab("Log", { Icon = "≡" })
+    local LogTab = Window:CreateTab("Log", "list")
     
-    local logView = logTab:AddLog({ Height = 200 })
+    local logView = LogTab:CreateLog({ Height = 200 })
     state.logAdd = function(msg)
         logView:Add(msg)
     end
@@ -519,35 +561,44 @@ return function(ctx)
         logView:Add(line)
     end
     
-    logTab:AddButton({ Text = "📋 Copy Log", Callback = function()
-        if setclipboard then
-            setclipboard(table.concat(logLines, "\n"))
-            window:Notify({ Title = "Log", Content = "Copied to clipboard" })
+    LogTab:CreateButton({
+        Name = "📋 Copy Log",
+        Callback = function()
+            if setclipboard then
+                setclipboard(table.concat(logLines, "\n"))
+                Window:Notify({ Title = "Log", Content = "Copied to clipboard" })
+            end
         end
-    end })
+    })
     
-    logTab:AddButton({ Text = "🧹 Clear Log", Callback = function()
-        logView:Clear()
-        logLines = {}
-    end })
+    LogTab:CreateButton({
+        Name = "🧹 Clear Log",
+        Callback = function()
+            logView:Clear()
+            logLines = {}
+        end
+    })
     
     -- Tab: Settings
-    local settingsTab = window:AddTab("Settings", { Icon = "⚙" })
+    local SettingsTab = Window:CreateTab("Settings", "settings")
     
-    settingsTab:AddSection("Info")
-    settingsTab:AddInfo({ Name = "Folder", Value = CONFIG.Folder })
-    settingsTab:AddInfo({ Name = "Version", Value = VERSION })
+    SettingsTab:CreateSection("Info")
+    SettingsTab:CreateLabel({ Name = "Folder: " .. CONFIG.Folder })
+    SettingsTab:CreateLabel({ Name = "Version: " .. VERSION })
     
-    settingsTab:AddButton({ Text = "Reset Settings", Callback = function()
-        cfg = {
-            autoSpeed = false, autoPlayAgain = false, autoRejoin = false, walkToTower = false,
-            antiAfk = true, autoExec = false, autoClaim = false, autoVote = false,
-            voteMode = "normal", voteMap = "1", voteNight = 1, voteDiff = 1, endlessPick = 1,
-            autoSell = false, autoSellWave = 50, autoEnchant = false, selected = nil, enchantTargets = {},
-        }
-        saveSettings()
-        window:Notify({ Title = "Settings", Content = "Reset to default" })
-    end })
+    SettingsTab:CreateButton({
+        Name = "Reset Settings",
+        Callback = function()
+            cfg = {
+                autoSpeed = false, autoPlayAgain = false, autoRejoin = false, walkToTower = false,
+                antiAfk = true, autoExec = false, autoClaim = false, autoVote = false,
+                voteMode = "normal", voteMap = "1", voteNight = 1, voteDiff = 1, endlessPick = 1,
+                autoSell = false, autoSellWave = 50, autoEnchant = false, selected = nil, enchantTargets = {},
+            }
+            saveSettings()
+            Window:Notify({ Title = "Settings", Content = "Reset to default" })
+        end
+    })
     
     -- ============================================================
     -- INIT
@@ -572,5 +623,5 @@ return function(ctx)
     
     Log("[OK] ShikiHub FNTD v" .. VERSION .. " loaded")
     
-    return { win = window, gui = window.Gui }
+    return { win = Window, gui = Window.Gui }
 end

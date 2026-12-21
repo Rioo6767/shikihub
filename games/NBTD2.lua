@@ -1,6 +1,6 @@
 --[[
     ShikiHub Module: Noob Tower Defense 2
-    Version: 2.0 - ShikiUI v4
+    Version: 2.1 - ShikiUI v4 (Rayfield-style API)
 ]]
 return function(ctx)
     ctx = ctx or {}
@@ -210,7 +210,6 @@ return function(ctx)
     -- CASH/WAVE DETECTION
     -- ============================================================
     local function detectCash()
-        -- Try leaderstats
         local leaderstats = LP:FindFirstChild("leaderstats")
         if leaderstats then
             for _, name in ipairs({"Cash", "Money", "Coins", "Gold"}) do
@@ -224,7 +223,6 @@ return function(ctx)
     end
     
     local function detectWave()
-        -- Try to find wave in workspace or GUI
         local workspaceWave = workspace:FindFirstChild("Wave", true)
         if workspaceWave and workspaceWave:IsA("ValueBase") then
             return function() return workspaceWave.Value end
@@ -246,6 +244,7 @@ return function(ctx)
         end
         macroSteps = {}
         state.recording = true
+        state.recStart = tick()
         Log("[REC] Rekam makro dimulai...")
         if state.uiRefresh then state.uiRefresh() end
     end
@@ -325,7 +324,6 @@ return function(ctx)
         for i, step in ipairs(steps) do
             if not ALIVE or not state.playing then break end
             
-            -- Wait for time offset
             local elapsed = tick() - startTime
             local waitTime = (step.time or 0) - elapsed
             if waitTime > 0 then
@@ -431,7 +429,7 @@ return function(ctx)
     end
     
     -- ============================================================
-    -- UI (ShikiUI v4)
+    -- UI (ShikiUI v4 - Rayfield-style API)
     -- ============================================================
     local ShikiUI = ctx.UI
     if not ShikiUI then
@@ -439,105 +437,131 @@ return function(ctx)
         return { win = nil, gui = nil }
     end
     
-    local window = ShikiUI.new({
-        Title = "ShikiHub",
-        Subtitle = (ctx.GameConfig and ctx.GameConfig.Name) or "Noob Tower Defense 2",
-        Folder = CONFIG.Folder,
-        Logo = ctx.Logo,
+    local Window = ShikiUI.CreateWindow({
+        Name = "ShikiHub | NBTD2",
+        LoadingTitle = "Loading ShikiHub...",
+        LoadingSubtitle = (ctx.GameConfig and ctx.GameConfig.Name) or "Noob Tower Defense 2",
+        ConfigurationSaving = {
+            Enabled = true,
+            FolderName = CONFIG.Folder,
+            FileName = "config"
+        },
     })
     
     -- Tab: Main
-    local mainTab = window:AddTab("Main", { Icon = "◈" })
+    local MainTab = Window:CreateTab("Main", "home")
     
-    mainTab:AddSection("Macro")
+    MainTab:CreateSection("Macro")
     
-    local recBtn = mainTab:AddButton({ Text = "⏺ Start Record", Style = "danger", Callback = function()
-        if state.recording then
-            stopRecord()
-            recBtn.Text = "⏺ Start Record"
-        else
-            startRecord()
-            recBtn.Text = "⏹ Stop Record"
+    local recBtn = MainTab:CreateButton({
+        Name = "⏺ Start Record",
+        Callback = function()
+            if state.recording then
+                stopRecord()
+                recBtn.Name = "⏺ Start Record"
+            else
+                startRecord()
+                recBtn.Name = "⏹ Stop Record"
+            end
         end
-    end })
+    })
     
-    local playBtn = mainTab:AddButton({ Text = "▶ Play Macro", Style = "success", Callback = function()
-        if state.playing then
-            stopPlay()
-            playBtn.Text = "▶ Play Macro"
-        else
-            startPlay()
-            playBtn.Text = "⏹ Stop"
+    local playBtn = MainTab:CreateButton({
+        Name = "▶ Play Macro",
+        Callback = function()
+            if state.playing then
+                stopPlay()
+                playBtn.Name = "▶ Play Macro"
+            else
+                startPlay()
+                playBtn.Name = "⏹ Stop"
+            end
         end
-    end })
+    })
     
-    mainTab:AddInfo({ Name = "Status", Value = function() return state.playing and "Playing" or (state.recording and "Recording" or "Idle") end })
-    mainTab:AddInfo({ Name = "Macro", Value = function() return state.loaded and state.loaded.name or "-" end })
-    mainTab:AddInfo({ Name = "Progress", Value = function() return state.progress or "-" end })
-    mainTab:AddInfo({ Name = "Cash", Value = function() return tostring(math.floor(state.cash)) end })
-    mainTab:AddInfo({ Name = "Wave", Value = function() return tostring(state.wave) end })
+    MainTab:CreateLabel({ Name = "Status: " .. (state.playing and "Playing" or (state.recording and "Recording" or "Idle")) })
+    MainTab:CreateLabel({ Name = "Macro: " .. (state.loaded and state.loaded.name or "-") })
+    MainTab:CreateLabel({ Name = "Progress: " .. (state.progress or "-") })
+    MainTab:CreateLabel({ Name = "Cash: " .. tostring(math.floor(state.cash)) })
+    MainTab:CreateLabel({ Name = "Wave: " .. tostring(state.wave) })
     
-    mainTab:AddSection("Auto Features")
+    MainTab:CreateSection("Auto Features")
     
-    mainTab:AddToggle({ Name = "Auto Play", Default = cfg.autoPlay, Callback = function(v) cfg.autoPlay = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Replay", Default = cfg.autoReplay, Callback = function(v) cfg.autoReplay = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Speed Vote", Default = cfg.autoSpeed, Callback = function(v) cfg.autoSpeed = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Skip", Default = cfg.autoSkip, Callback = function(v) cfg.autoSkip = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Auto Sell @Wave", Default = cfg.autoSell, Callback = function(v) cfg.autoSell = v saveSettings() end })
-    mainTab:AddToggle({ Name = "Anti AFK", Default = cfg.antiAfk, Callback = function(v) cfg.antiAfk = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Play", CurrentValue = cfg.autoPlay, Flag = "autoPlay", Callback = function(v) cfg.autoPlay = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Replay", CurrentValue = cfg.autoReplay, Flag = "autoReplay", Callback = function(v) cfg.autoReplay = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Speed Vote", CurrentValue = cfg.autoSpeed, Flag = "autoSpeed", Callback = function(v) cfg.autoSpeed = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Skip", CurrentValue = cfg.autoSkip, Flag = "autoSkip", Callback = function(v) cfg.autoSkip = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Auto Sell @Wave", CurrentValue = cfg.autoSell, Flag = "autoSell", Callback = function(v) cfg.autoSell = v saveSettings() end })
+    MainTab:CreateToggle({ Name = "Anti AFK", CurrentValue = cfg.antiAfk, Flag = "antiAfk", Callback = function(v) cfg.antiAfk = v saveSettings() end })
     
     -- Tab: Macro Manager
-    local macroTab = window:AddTab("Macro", { Icon = "▤" })
+    local MacroTab = Window:CreateTab("Macro", "save")
     
-    macroTab:AddSection("Save/Load")
+    MacroTab:CreateSection("Save/Load")
     
-    local macroName = macroTab:AddInput({ Name = "Macro Name", Placeholder = "Enter name..." })
+    local macroName = MacroTab:CreateInput({
+        Name = "Macro Name",
+        PlaceholderText = "Enter name...",
+        Flag = "macroNameInput"
+    })
     
-    macroTab:AddButton({ Text = "💾 Save Macro", Callback = function()
-        if macroName:Get() and macroName:Get() ~= "" then
-            saveMacro(macroName:Get())
-        else
-            Log("[!] Isi nama makro dulu")
+    MacroTab:CreateButton({
+        Name = "💾 Save Macro",
+        Callback = function()
+            if macroName:Get() and macroName:Get() ~= "" then
+                saveMacro(macroName:Get())
+            else
+                Log("[!] Isi nama makro dulu")
+            end
         end
-    end })
+    })
     
-    macroTab:AddButton({ Text = "📂 Load Macro", Callback = function()
-        if macroName:Get() and macroName:Get() ~= "" then
-            loadMacro(macroName:Get())
-        else
-            Log("[!] Isi nama makro dulu")
+    MacroTab:CreateButton({
+        Name = "📂 Load Macro",
+        Callback = function()
+            if macroName:Get() and macroName:Get() ~= "" then
+                loadMacro(macroName:Get())
+            else
+                Log("[!] Isi nama makro dulu")
+            end
         end
-    end })
+    })
     
-    macroTab:AddButton({ Text = "🗑 Delete Macro", Style = "danger", Callback = function()
-        if macroName:Get() and macroName:Get() ~= "" then
-            deleteMacro(macroName:Get())
+    MacroTab:CreateButton({
+        Name = "🗑 Delete Macro",
+        Callback = function()
+            if macroName:Get() and macroName:Get() ~= "" then
+                deleteMacro(macroName:Get())
+            end
         end
-    end })
+    })
     
-    macroTab:AddSection("Saved Macros")
+    MacroTab:CreateSection("Saved Macros")
     
-    local macroList = macroTab:AddLog({ Height = 150 })
+    local macroList = MacroTab:CreateLog({ Height = 150 })
     for _, name in ipairs(listMacros()) do
         macroList:Add(name)
     end
     
     -- Tab: Settings
-    local settingsTab = window:AddTab("Settings", { Icon = "⚙" })
+    local SettingsTab = Window:CreateTab("Settings", "settings")
     
-    settingsTab:AddSection("Configuration")
-    settingsTab:AddInfo({ Name = "Macro Folder", Value = CONFIG.Folder })
-    settingsTab:AddInfo({ Name = "Version", Value = "2.0" })
+    SettingsTab:CreateSection("Configuration")
+    SettingsTab:CreateLabel({ Name = "Macro Folder: " .. CONFIG.Folder })
+    SettingsTab:CreateLabel({ Name = "Version: 2.1" })
     
-    settingsTab:AddButton({ Text = "Reset Settings", Callback = function()
-        cfg = {
-            autoPlay = false, autoReplay = false, autoStart = false, autoSpeed = false,
-            autoVote = false, autoSkip = false, autoSell = false, autoAbility = false,
-            antiAfk = true, sellWave = 50, selected = nil,
-        }
-        saveSettings()
-        window:Notify({ Title = "Settings", Content = "Settings reset to default" })
-    end })
+    SettingsTab:CreateButton({
+        Name = "Reset Settings",
+        Callback = function()
+            cfg = {
+                autoPlay = false, autoReplay = false, autoStart = false, autoSpeed = false,
+                autoVote = false, autoSkip = false, autoSell = false, autoAbility = false,
+                antiAfk = true, sellWave = 50, selected = nil,
+            }
+            saveSettings()
+            Window:Notify({ Title = "Settings", Content = "Settings reset to default" })
+        end
+    })
     
     -- ============================================================
     -- INIT
@@ -560,5 +584,5 @@ return function(ctx)
     
     Log("[OK] ShikiHub NBTD2 loaded")
     
-    return { win = window, gui = window.Gui }
+    return { win = Window, gui = Window.Gui }
 end
