@@ -387,7 +387,11 @@ local ShikiUI = (function()
     end
     local function text(parent, props)
         props.BackgroundTransparency = 1
-        props.TextColor3 = props.TextColor3 or Lib.Theme.Text
+        if props.TextColor3 == nil then
+            props.TextColor3 = Lib.Theme.Text
+        elseif type(props.TextColor3) == "string" then
+            props.TextColor3 = Lib.Theme.Text
+        end
         props.TextSize = props.TextSize or 13
         props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
         return new("TextLabel", props, parent)
